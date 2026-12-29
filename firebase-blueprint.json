@@ -1,0 +1,943 @@
+{
+  "entities": {
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Orthopedic physiotherapy appointment booking record with PII isolated from public slot locks.",
+      "type": "object",
+      "properties": {
+        "bookingCode": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "patientPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^[0-9+\\-\\s()]+$"
+        },
+        "patientEmail": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "serviceTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "appointmentDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timeSlot": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "slotKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]+$"
+        },
+        "painScore": {
+          "type": "integer"
+        },
+        "isPostFracture": {
+          "type": "boolean"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ta", "hi"],
+          "maxLength": 5
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "clinicNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "completed", "cancelled"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookingCode",
+        "userId",
+        "patientName",
+        "patientPhone",
+        "patientEmail",
+        "serviceId",
+        "serviceTitle",
+        "appointmentDate",
+        "timeSlot",
+        "slotKey",
+        "painScore",
+        "isPostFracture",
+        "language",
+        "notes",
+        "clinicNotes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "PII-free slot reservation or clinic block ledger preventing double bookings.",
+      "type": "object",
+      "properties": {
+        "appointmentDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timeSlot": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "slotKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]+$"
+        },
+        "lockType": {
+          "type": "string",
+          "enum": ["booked", "blocked"],
+          "maxLength": 20
+        },
+        "appointmentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "appointmentDate",
+        "timeSlot",
+        "slotKey",
+        "lockType",
+        "appointmentId",
+        "reason",
+        "createdAt"
+      ]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Patient recovery testimonial with moderation status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "patientRole": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "conditionTag": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "outcomeMetric": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 600
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "hidden"],
+          "maxLength": 20
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ta", "hi"],
+          "maxLength": 5
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "patientName",
+        "patientRole",
+        "conditionTag",
+        "outcomeMetric",
+        "quote",
+        "rating",
+        "status",
+        "language",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized orthopedic clinic specialist or administrator record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["specialist", "super_admin"],
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "name", "role", "createdAt"]
+    },
+    "ClinicCmsPublic": {
+      "title": "ClinicCmsPublic",
+      "description": "Public website configuration published by Admin Studio (profile, media, copy, services, fracture phases, body zones, time slots, showcase testimonials).",
+      "type": "object",
+      "properties": {
+        "clinicProfile": { "type": "object" },
+        "media": { "type": "object" },
+        "sectionCopy": { "type": "object" },
+        "features": { "type": "object" },
+        "services": { "type": "array" },
+        "fracturePhases": { "type": "array" },
+        "bodyZones": { "type": "array" },
+        "timeSlots": { "type": "array" },
+        "showcaseTestimonials": { "type": "array" },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clinicProfile",
+        "media",
+        "sectionCopy",
+        "features",
+        "services",
+        "fracturePhases",
+        "bodyZones",
+        "timeSlots",
+        "showcaseTestimonials",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicCmsDesk": {
+      "title": "ClinicCmsDesk",
+      "description": "Admin-managed Clinic Desk governance configuration including fee schedule, UPI merchant settings, taxes, discounts, procedures, and assessment templates.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "portalTitle": { "type": "string", "maxLength": 120 },
+        "deskNotice": { "type": "string", "maxLength": 400 },
+        "currencySymbol": { "type": "string", "maxLength": 8 },
+        "consultationFee": { "type": "number" },
+        "homeVisitSurcharge": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "allowDeskDiscounts": { "type": "boolean" },
+        "maxDiscountPercent": { "type": "number" },
+        "invoicePrefix": { "type": "string", "maxLength": 24 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "upiMerchantName": { "type": "string", "maxLength": 120 },
+        "upiQrConfig": { "type": "object", "description": "Admin-managed Clinic UPI Scan-to-Pay QR behavior, custom QR fallback, and placement controls." },
+        "features": { "type": "object" },
+        "serviceFees": { "type": "array" },
+        "billingProcedures": { "type": "array" },
+        "assessmentTypes": { "type": "array" },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enabled",
+        "portalTitle",
+        "deskNotice",
+        "currencySymbol",
+        "consultationFee",
+        "homeVisitSurcharge",
+        "taxPercent",
+        "allowDeskDiscounts",
+        "maxDiscountPercent",
+        "invoicePrefix",
+        "upiId",
+        "upiMerchantName",
+        "features",
+        "serviceFees",
+        "billingProcedures",
+        "assessmentTypes",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicPatient": {
+      "title": "ClinicPatient",
+      "description": "Registered physiotherapy clinic patient master profile and package session progress.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "patientCode": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "dateOfBirth": { "type": "string", "maxLength": 16 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["Female", "Male", "Other"] },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 140 },
+        "address": { "type": "string", "maxLength": 300 },
+        "referredBy": { "type": "string", "maxLength": 120 },
+        "primaryCondition": { "type": "string", "maxLength": 200 },
+        "serviceId": { "type": "string", "maxLength": 80 },
+        "painScore": { "type": "number" },
+        "isPostFracture": { "type": "boolean" },
+        "medicalFlags": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "packageName": { "type": "string", "maxLength": 100 },
+        "totalSessions": { "type": "number" },
+        "completedSessions": { "type": "number" },
+        "registrationDate": { "type": "string", "maxLength": 20 },
+        "lastVisitDate": { "type": "string", "maxLength": 20 },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "recordUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "patientCode",
+        "fullName",
+        "dateOfBirth",
+        "age",
+        "gender",
+        "phone",
+        "email",
+        "address",
+        "referredBy",
+        "primaryCondition",
+        "serviceId",
+        "painScore",
+        "isPostFracture",
+        "medicalFlags",
+        "notes",
+        "packageName",
+        "totalSessions",
+        "completedSessions",
+        "lastVisitDate",
+        "recordCreatedAt",
+        "recordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeskBooking": {
+      "title": "DeskBooking",
+      "description": "Front-desk walk-in, phone desk, home visit, or follow-up queue booking record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 32 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "patientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "patientPhone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "serviceId": { "type": "string", "maxLength": 80 },
+        "serviceTitle": { "type": "string", "maxLength": 140 },
+        "appointmentDate": { "type": "string", "maxLength": 10 },
+        "timeSlot": { "type": "string", "maxLength": 30 },
+        "slotKey": { "type": "string", "maxLength": 20 },
+        "visitType": { "type": "string", "enum": ["Walk-In", "Phone Desk", "Home Visit", "Follow-Up"] },
+        "queueStatus": { "type": "string", "enum": ["waiting", "checked_in", "in_session", "completed", "cancelled"] },
+        "painScore": { "type": "number" },
+        "isPostFracture": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 800 },
+        "finalSubmitted": { "type": "boolean" },
+        "finalSubmittedAt": { "type": "string", "maxLength": 64 },
+        "finalSubmittedBy": { "type": "string", "maxLength": 100 },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "recordUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "bookingCode",
+        "patientId",
+        "patientName",
+        "patientPhone",
+        "serviceId",
+        "serviceTitle",
+        "appointmentDate",
+        "timeSlot",
+        "slotKey",
+        "visitType",
+        "queueStatus",
+        "painScore",
+        "isPostFracture",
+        "notes",
+        "recordCreatedAt",
+        "recordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicSlotBlock": {
+      "title": "ClinicSlotBlock",
+      "description": "Front-desk slot hold record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "appointmentDate": { "type": "string", "maxLength": 10 },
+        "timeSlot": { "type": "string", "maxLength": 30 },
+        "slotKey": { "type": "string", "maxLength": 20 },
+        "reason": { "type": "string", "maxLength": 140 },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "appointmentDate",
+        "timeSlot",
+        "slotKey",
+        "reason",
+        "recordCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicInvoice": {
+      "title": "ClinicInvoice",
+      "description": "Patient billing invoice and payment ledger.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "patientCode": { "type": "string", "maxLength": 40 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "patientPhone": { "type": "string", "maxLength": 24 },
+        "serviceId": { "type": "string", "maxLength": 80 },
+        "serviceTitle": { "type": "string", "maxLength": 140 },
+        "visitDate": { "type": "string", "maxLength": 20 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "packageType": { "type": "string", "maxLength": 40 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discountMode": { "type": "string", "enum": ["percent", "amount"] },
+        "discountPercent": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 30 },
+        "paymentStatus": { "type": "string", "enum": ["paid", "partial", "unpaid", "void"] },
+        "referringDoctor": { "type": "string", "maxLength": 120 },
+        "initialReference": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "payments": { "type": "array" },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "recordUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "invoiceNumber",
+        "patientId",
+        "patientCode",
+        "patientName",
+        "patientPhone",
+        "serviceId",
+        "serviceTitle",
+        "visitDate",
+        "dueDate",
+        "packageType",
+        "items",
+        "subtotal",
+        "discountMode",
+        "discountPercent",
+        "discountAmount",
+        "taxPercent",
+        "taxAmount",
+        "totalAmount",
+        "amountPaid",
+        "balanceDue",
+        "paymentMethod",
+        "paymentStatus",
+        "referringDoctor",
+        "initialReference",
+        "notes",
+        "payments",
+        "recordCreatedAt",
+        "recordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicClinicalNote": {
+      "title": "ClinicClinicalNote",
+      "description": "SOAP clinical physiotherapy progress note, ROM measurements, and home exercise plan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "patientCode": { "type": "string", "maxLength": 40 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "visitDate": { "type": "string", "maxLength": 20 },
+        "therapistName": { "type": "string", "maxLength": 120 },
+        "painScore": { "type": "number" },
+        "subjective": { "type": "string", "maxLength": 2500 },
+        "objective": { "type": "string", "maxLength": 2500 },
+        "assessment": { "type": "string", "maxLength": 2500 },
+        "plan": { "type": "string", "maxLength": 2500 },
+        "nextFollowUpDate": { "type": "string", "maxLength": 20 },
+        "romMeasurements": { "type": "array" },
+        "homeExercises": { "type": "array" },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "recordUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "patientId",
+        "patientCode",
+        "patientName",
+        "visitDate",
+        "therapistName",
+        "painScore",
+        "subjective",
+        "objective",
+        "assessment",
+        "plan",
+        "nextFollowUpDate",
+        "romMeasurements",
+        "homeExercises",
+        "recordCreatedAt",
+        "recordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicAssessment": {
+      "title": "ClinicAssessment",
+      "description": "Structured initial orthopedic physiotherapy assessment record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "assessmentCode": { "type": "string", "maxLength": 40 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "patientCode": { "type": "string", "maxLength": 40 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "patientAge": { "type": "number" },
+        "patientGender": { "type": "string", "enum": ["Female", "Male", "Other"] },
+        "patientPhone": { "type": "string", "maxLength": 24 },
+        "assessmentType": { "type": "string", "maxLength": 120 },
+        "ipOpNumber": { "type": "string", "maxLength": 80 },
+        "wardBedNo": { "type": "string", "maxLength": 80 },
+        "referredBy": { "type": "string", "maxLength": 120 },
+        "dateOfReference": { "type": "string", "maxLength": 24 },
+        "provisionalDiagnosis": { "type": "string", "maxLength": 500 },
+        "vitals": { "type": "object" },
+        "chiefComplaints": { "type": "string", "maxLength": 2000 },
+        "consciousnessLevel": { "type": "string", "maxLength": 40 },
+        "traumaType": { "type": "string", "maxLength": 40 },
+        "pastMedicalSurgicalHistory": { "type": "string", "maxLength": 2000 },
+        "personalHistory": { "type": "string", "maxLength": 1500 },
+        "modeOfAmbulation": { "type": "string", "maxLength": 200 },
+        "painHistory": { "type": "object" },
+        "sleepDisturbance": { "type": "string", "maxLength": 24 },
+        "observation": { "type": "string", "maxLength": 1500 },
+        "generalInspection": { "type": "string", "maxLength": 1500 },
+        "posture": { "type": "string", "maxLength": 1000 },
+        "attitudeOfLimb": { "type": "string", "maxLength": 1000 },
+        "breathingPattern": { "type": "string", "maxLength": 500 },
+        "localInspectionFlags": { "type": "array" },
+        "localInspectionNotes": { "type": "string", "maxLength": 1500 },
+        "palpationFlags": { "type": "array" },
+        "palpationNotes": { "type": "string", "maxLength": 1500 },
+        "examination": { "type": "object" },
+        "investigation": { "type": "string", "maxLength": 1500 },
+        "postOpComplications": { "type": "string", "maxLength": 1500 },
+        "managementType": { "type": "string", "maxLength": 60 },
+        "physiotherapyManagement": { "type": "string", "maxLength": 2000 },
+        "treatmentPlan": { "type": "string", "maxLength": 2000 },
+        "courseOfTreatment": { "type": "string", "maxLength": 2000 },
+        "prognosis": { "type": "string", "maxLength": 1500 },
+        "assessedBy": { "type": "string", "maxLength": 120 },
+        "assessedDateTime": { "type": "string", "maxLength": 64 },
+        "consultantPhysiotherapist": { "type": "string", "maxLength": 120 },
+        "consultantDateTime": { "type": "string", "maxLength": 64 },
+        "pdfDocument": { "type": "object" },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "recordUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "assessmentCode",
+        "patientId",
+        "patientCode",
+        "patientName",
+        "patientAge",
+        "patientGender",
+        "patientPhone",
+        "assessmentType",
+        "ipOpNumber",
+        "wardBedNo",
+        "referredBy",
+        "dateOfReference",
+        "provisionalDiagnosis",
+        "vitals",
+        "chiefComplaints",
+        "consciousnessLevel",
+        "traumaType",
+        "pastMedicalSurgicalHistory",
+        "personalHistory",
+        "modeOfAmbulation",
+        "painHistory",
+        "sleepDisturbance",
+        "observation",
+        "generalInspection",
+        "posture",
+        "attitudeOfLimb",
+        "breathingPattern",
+        "localInspectionFlags",
+        "localInspectionNotes",
+        "palpationFlags",
+        "palpationNotes",
+        "examination",
+        "investigation",
+        "postOpComplications",
+        "managementType",
+        "physiotherapyManagement",
+        "treatmentPlan",
+        "courseOfTreatment",
+        "prognosis",
+        "assessedBy",
+        "assessedDateTime",
+        "consultantPhysiotherapist",
+        "consultantDateTime",
+        "recordCreatedAt",
+        "recordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicExpense": {
+      "title": "ClinicExpense",
+      "description": "Clinic operational expense ledger record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "expenseDate": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "maxLength": 50 },
+        "description": { "type": "string", "maxLength": 300 },
+        "amount": { "type": "number" },
+        "paidVia": { "type": "string", "maxLength": 30 },
+        "recordedBy": { "type": "string", "maxLength": 100 },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "expenseDate",
+        "category",
+        "description",
+        "amount",
+        "paidVia",
+        "recordedBy",
+        "recordCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicIncome": {
+      "title": "ClinicIncome",
+      "description": "Direct clinic income ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "incomeDate": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "maxLength": 50 },
+        "description": { "type": "string", "maxLength": 300 },
+        "amount": { "type": "number" },
+        "receivedVia": { "type": "string", "maxLength": 30 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "recordedBy": { "type": "string", "maxLength": 100 },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "incomeDate",
+        "category",
+        "description",
+        "amount",
+        "receivedVia",
+        "reference",
+        "patientName",
+        "recordedBy",
+        "recordCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicInventory": {
+      "title": "ClinicInventory",
+      "description": "Clinic physiotherapy consumables, braces, and equipment stock item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sku": { "type": "string", "maxLength": 60 },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 50 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "quantity": { "type": "number" },
+        "minStockLevel": { "type": "number" },
+        "unitCost": { "type": "number" },
+        "supplier": { "type": "string", "maxLength": 140 },
+        "lastRestockedDate": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "recordUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "sku",
+        "name",
+        "category",
+        "unit",
+        "quantity",
+        "minStockLevel",
+        "unitCost",
+        "supplier",
+        "lastRestockedDate",
+        "notes",
+        "recordCreatedAt",
+        "recordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicClaimBill": {
+      "title": "ClinicClaimBill",
+      "description": "Official medical & insurance reimbursement claim bill issued for physiotherapy treatments.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "claimNumber": { "type": "string", "maxLength": 40 },
+        "issueDate": { "type": "string", "maxLength": 20 },
+        "claimType": { "type": "string", "maxLength": 80 },
+        "preferredFormat": {
+          "type": "string",
+          "enum": ["a4_official", "a5_compact", "consolidated_clinical"],
+          "maxLength": 40
+        },
+        "sourceInvoiceId": { "type": "string", "maxLength": 128 },
+        "sourceInvoiceNumbers": { "type": "string", "maxLength": 200 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "patientCode": { "type": "string", "maxLength": 40 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "patientAge": { "type": "integer" },
+        "patientGender": { "type": "string", "maxLength": 16 },
+        "patientPhone": { "type": "string", "maxLength": 24 },
+        "patientAddress": { "type": "string", "maxLength": 300 },
+        "insurerName": { "type": "string", "maxLength": 160 },
+        "policyNumber": { "type": "string", "maxLength": 100 },
+        "employeeOrClaimId": { "type": "string", "maxLength": 100 },
+        "referringDoctor": { "type": "string", "maxLength": 120 },
+        "diagnosis": { "type": "string", "maxLength": 400 },
+        "treatmentFromDate": { "type": "string", "maxLength": 20 },
+        "treatmentToDate": { "type": "string", "maxLength": 20 },
+        "totalSessions": { "type": "integer" },
+        "clinicRegNumber": { "type": "string", "maxLength": 120 },
+        "doctorRegNumber": { "type": "string", "maxLength": 120 },
+        "items": { "type": "array" },
+        "grossTotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "netClaimAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "paymentMode": { "type": "string", "maxLength": 30 },
+        "paymentReference": { "type": "string", "maxLength": 120 },
+        "clinicalSummaryNote": { "type": "string", "maxLength": 1500 },
+        "declarationNote": { "type": "string", "maxLength": 800 },
+        "issuedBy": { "type": "string", "maxLength": 100 },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "recordUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "claimNumber",
+        "issueDate",
+        "claimType",
+        "preferredFormat",
+        "patientId",
+        "patientCode",
+        "patientName",
+        "patientPhone",
+        "patientAddress",
+        "insurerName",
+        "policyNumber",
+        "employeeOrClaimId",
+        "referringDoctor",
+        "diagnosis",
+        "treatmentFromDate",
+        "treatmentToDate",
+        "totalSessions",
+        "clinicRegNumber",
+        "doctorRegNumber",
+        "items",
+        "grossTotal",
+        "discountAmount",
+        "taxAmount",
+        "netClaimAmount",
+        "amountPaid",
+        "balanceDue",
+        "paymentMode",
+        "paymentReference",
+        "clinicalSummaryNote",
+        "declarationNote",
+        "issuedBy",
+        "recordCreatedAt",
+        "recordUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Patient orthopedic appointment bookings (owner or admin read/write)."
+    },
+    "/slotLocks/{slotId}": {
+      "schema": { "$ref": "#/entities/SlotLock" },
+      "description": "PII-free slot availability locks keyed by YYYY-MM-DD_HHMM."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Patient recovery testimonials moderated by clinic admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized clinic administrators for the separate admin portal."
+    },
+    "/clinicCmsPublic/{docId}": {
+      "schema": { "$ref": "#/entities/ClinicCmsPublic" },
+      "description": "Public website CMS content (docId 'main') readable publicly, writable by admin."
+    },
+    "/clinicCmsDesk/{docId}": {
+      "schema": { "$ref": "#/entities/ClinicCmsDesk" },
+      "description": "Admin-governed clinic desk billing fees, UPI merchant info, and templates (admin-only)."
+    },
+    "/clinicPatients/{patientId}": {
+      "schema": { "$ref": "#/entities/ClinicPatient" },
+      "description": "Registered physiotherapy patients managed by Clinic Desk and Admin (admin-only)."
+    },
+    "/deskBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/DeskBooking" },
+      "description": "Walk-in and front-desk queue bookings (admin-only)."
+    },
+    "/clinicSlotBlocks/{blockId}": {
+      "schema": { "$ref": "#/entities/ClinicSlotBlock" },
+      "description": "Clinic desk slot holds (admin-only)."
+    },
+    "/clinicInvoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/ClinicInvoice" },
+      "description": "Patient billing invoices and payment installments (admin-only)."
+    },
+    "/clinicClinicalNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/ClinicClinicalNote" },
+      "description": "Clinical SOAP progress notes, ROM measurements, and exercise plans (admin-only)."
+    },
+    "/clinicAssessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/ClinicAssessment" },
+      "description": "Orthopedic initial assessment records (admin-only)."
+    },
+    "/clinicExpenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ClinicExpense" },
+      "description": "Clinic operational expense ledger (admin-only)."
+    },
+    "/clinicIncomes/{incomeId}": {
+      "schema": { "$ref": "#/entities/ClinicIncome" },
+      "description": "Clinic direct income entries (admin-only)."
+    },
+    "/clinicInventory/{itemId}": {
+      "schema": { "$ref": "#/entities/ClinicInventory" },
+      "description": "Clinic inventory and stock management ledger (admin-only)."
+    },
+    "/clinicClaimBills/{claimId}": {
+      "schema": { "$ref": "#/entities/ClinicClaimBill" },
+      "description": "Official insurance and reimbursement claim bills issued for physiotherapy treatment (admin-only)."
+    }
+  }
+}

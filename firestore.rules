@@ -1,0 +1,1327 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'rubanrajofficial2602@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLang(lang) {
+      return lang is string && lang.size() <= 5 && lang in ['en', 'ta', 'hi'];
+    }
+
+    function isNum(v) {
+      return v is int || v is float;
+    }
+
+    // --- Existing Core Validation Blueprints ---
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'bookingCode', 'userId', 'patientName', 'patientPhone', 'patientEmail',
+          'serviceId', 'serviceTitle', 'appointmentDate', 'timeSlot', 'slotKey',
+          'painScore', 'isPostFracture', 'language', 'notes', 'clinicNotes',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingCode', 'userId', 'patientName', 'patientPhone', 'patientEmail',
+          'serviceId', 'serviceTitle', 'appointmentDate', 'timeSlot', 'slotKey',
+          'painScore', 'isPostFracture', 'language', 'notes', 'clinicNotes',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingCode is string && data.bookingCode.size() >= 4 && data.bookingCode.size() <= 24 && data.bookingCode.matches('^[A-Z0-9\\-]+$') &&
+        data.userId is string && isValidId(data.userId) &&
+        data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 100 &&
+        data.patientPhone is string && data.patientPhone.size() >= 7 && data.patientPhone.size() <= 24 && data.patientPhone.matches('^[0-9+\\-\\s()]+$') &&
+        data.patientEmail is string && data.patientEmail.size() <= 140 &&
+        data.serviceId is string && data.serviceId.size() >= 2 && data.serviceId.size() <= 60 && data.serviceId.matches('^[a-z0-9\\-]+$') &&
+        data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 120 &&
+        data.appointmentDate is string && data.appointmentDate.size() == 10 && data.appointmentDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 20 &&
+        data.slotKey is string && data.slotKey.size() >= 3 && data.slotKey.size() <= 10 && data.slotKey.matches('^[0-9]+$') &&
+        data.painScore is int && data.painScore >= 1 && data.painScore <= 10 &&
+        data.isPostFracture is bool &&
+        isValidLang(data.language) &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.clinicNotes is string && data.clinicNotes.size() <= 600 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSlotLock(data) {
+      return data.keys().hasAll(['appointmentDate', 'timeSlot', 'slotKey', 'lockType', 'appointmentId', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['appointmentDate', 'timeSlot', 'slotKey', 'lockType', 'appointmentId', 'reason', 'createdAt']) &&
+        data.appointmentDate is string && data.appointmentDate.size() == 10 && data.appointmentDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 20 &&
+        data.slotKey is string && data.slotKey.size() >= 3 && data.slotKey.size() <= 10 && data.slotKey.matches('^[0-9]+$') &&
+        data.lockType is string && data.lockType.size() <= 20 && data.lockType in ['booked', 'blocked'] &&
+        data.appointmentId is string && data.appointmentId.size() <= 128 &&
+        data.reason is string && data.reason.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll([
+          'userId', 'patientName', 'patientRole', 'conditionTag',
+          'outcomeMetric', 'quote', 'rating', 'status', 'language',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'patientName', 'patientRole', 'conditionTag',
+          'outcomeMetric', 'quote', 'rating', 'status', 'language',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 80 &&
+        data.patientRole is string && data.patientRole.size() <= 80 &&
+        data.conditionTag is string && data.conditionTag.size() >= 2 && data.conditionTag.size() <= 80 &&
+        data.outcomeMetric is string && data.outcomeMetric.size() <= 100 &&
+        data.quote is string && data.quote.size() >= 12 && data.quote.size() <= 600 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['pending', 'approved', 'hidden'] &&
+        isValidLang(data.language) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'name', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 140 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.role is string && data.role.size() <= 30 && data.role in ['specialist', 'super_admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    // --- CMS & Operational Clinic Blueprints ---
+    function isValidClinicCmsPublic(data) {
+      return data.keys().hasAll([
+          'clinicProfile', 'media', 'sectionCopy', 'features',
+          'services', 'fracturePhases', 'bodyZones', 'timeSlots',
+          'showcaseTestimonials', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clinicProfile', 'media', 'sectionCopy', 'features',
+          'services', 'fracturePhases', 'bodyZones', 'timeSlots',
+          'showcaseTestimonials', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ]) &&
+        data.clinicProfile is map &&
+        data.media is map &&
+        data.sectionCopy is map &&
+        data.features is map &&
+        data.services is list && data.services.size() <= 50 && (data.services.size() == 0 || data.services[0] is map) &&
+        data.fracturePhases is list && data.fracturePhases.size() <= 15 && (data.fracturePhases.size() == 0 || data.fracturePhases[0] is map) &&
+        data.bodyZones is list && data.bodyZones.size() <= 40 && (data.bodyZones.size() == 0 || data.bodyZones[0] is map) &&
+        data.timeSlots is list && data.timeSlots.size() <= 40 && (data.timeSlots.size() == 0 || data.timeSlots[0] is map) &&
+        data.showcaseTestimonials is list && data.showcaseTestimonials.size() <= 50 && (data.showcaseTestimonials.size() == 0 || data.showcaseTestimonials[0] is map) &&
+        data.updatedAtIso is string && data.updatedAtIso.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicCmsDeskPartA(data) {
+      return data.enabled is bool &&
+        data.portalTitle is string && data.portalTitle.size() <= 120 &&
+        data.deskNotice is string && data.deskNotice.size() <= 400 &&
+        data.currencySymbol is string && data.currencySymbol.size() <= 8 &&
+        isNum(data.consultationFee) && data.consultationFee >= 0 && data.consultationFee <= 500000 &&
+        isNum(data.homeVisitSurcharge) && data.homeVisitSurcharge >= 0 && data.homeVisitSurcharge <= 500000 &&
+        isNum(data.taxPercent) && data.taxPercent >= 0 && data.taxPercent <= 30 &&
+        data.allowDeskDiscounts is bool &&
+        isNum(data.maxDiscountPercent) && data.maxDiscountPercent >= 0 && data.maxDiscountPercent <= 100;
+    }
+
+    function isValidClinicCmsDeskPartB(data) {
+      return data.invoicePrefix is string && data.invoicePrefix.size() <= 24 &&
+        data.upiId is string && data.upiId.size() <= 120 &&
+        data.upiMerchantName is string && data.upiMerchantName.size() <= 120 &&
+        data.features is map &&
+        data.serviceFees is list && data.serviceFees.size() <= 60 && (data.serviceFees.size() == 0 || data.serviceFees[0] is map) &&
+        data.billingProcedures is list && data.billingProcedures.size() <= 100 && (data.billingProcedures.size() == 0 || data.billingProcedures[0] is map) &&
+        data.assessmentTypes is list && data.assessmentTypes.size() <= 40 && (data.assessmentTypes.size() == 0 || data.assessmentTypes[0] is string) &&
+        data.updatedAtIso is string && data.updatedAtIso.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUpiQrConfig(cfg) {
+      return cfg is map &&
+        cfg.keys().hasAll([
+          'enabled', 'upiId', 'merchantName', 'merchantCode', 'transactionNote',
+          'qrMode', 'customQrDataUrl', 'showOnBillForm', 'showOnBalanceModal',
+          'showOnReceipt', 'instructions'
+        ]) &&
+        cfg.keys().hasOnly([
+          'enabled', 'upiId', 'merchantName', 'merchantCode', 'transactionNote',
+          'qrMode', 'customQrDataUrl', 'showOnBillForm', 'showOnBalanceModal',
+          'showOnReceipt', 'instructions'
+        ]) &&
+        cfg.enabled is bool &&
+        cfg.upiId is string && cfg.upiId.size() <= 120 &&
+        cfg.merchantName is string && cfg.merchantName.size() <= 120 &&
+        cfg.merchantCode is string && cfg.merchantCode.size() <= 16 &&
+        cfg.transactionNote is string && cfg.transactionNote.size() <= 80 &&
+        cfg.qrMode is string && cfg.qrMode in ['dynamic_amount', 'static_qr', 'custom_uploaded'] &&
+        cfg.customQrDataUrl is string && cfg.customQrDataUrl.size() <= 240000 &&
+        cfg.showOnBillForm is bool &&
+        cfg.showOnBalanceModal is bool &&
+        cfg.showOnReceipt is bool &&
+        cfg.instructions is string && cfg.instructions.size() <= 240;
+    }
+
+    function isValidClinicCmsDesk(data) {
+      return data.keys().hasAll([
+          'enabled', 'portalTitle', 'deskNotice', 'currencySymbol',
+          'consultationFee', 'homeVisitSurcharge', 'taxPercent',
+          'allowDeskDiscounts', 'maxDiscountPercent', 'invoicePrefix',
+          'upiId', 'upiMerchantName', 'features', 'serviceFees',
+          'billingProcedures', 'assessmentTypes', 'updatedAtIso',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'enabled', 'portalTitle', 'deskNotice', 'currencySymbol',
+          'consultationFee', 'homeVisitSurcharge', 'taxPercent',
+          'allowDeskDiscounts', 'maxDiscountPercent', 'invoicePrefix',
+          'upiId', 'upiMerchantName', 'upiQrConfig', 'features', 'serviceFees',
+          'billingProcedures', 'assessmentTypes', 'updatedAtIso',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidClinicCmsDeskPartA(data) &&
+        isValidClinicCmsDeskPartB(data) &&
+        (!('upiQrConfig' in data) || isValidUpiQrConfig(data.upiQrConfig));
+    }
+
+    function isValidClinicPatientPartA(data) {
+      return data.id is string && isValidId(data.id) &&
+        data.patientCode is string && data.patientCode.size() >= 2 && data.patientCode.size() <= 32 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.dateOfBirth is string && data.dateOfBirth.size() <= 16 &&
+        isNum(data.age) && data.age >= 1 && data.age <= 120 &&
+        data.gender is string && data.gender.size() <= 10 && data.gender in ['Female', 'Male', 'Other'] &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+        data.email is string && data.email.size() <= 140 &&
+        data.address is string && data.address.size() <= 300;
+    }
+
+    function isValidClinicPatientPartB(data) {
+      return data.referredBy is string && data.referredBy.size() <= 120 &&
+        data.primaryCondition is string && data.primaryCondition.size() <= 200 &&
+        data.serviceId is string && data.serviceId.size() <= 80 &&
+        isNum(data.painScore) && data.painScore >= 1 && data.painScore <= 10 &&
+        data.isPostFracture is bool &&
+        data.medicalFlags is string && data.medicalFlags.size() <= 300 &&
+        data.notes is string && data.notes.size() <= 800 &&
+        data.packageName is string && data.packageName.size() <= 100 &&
+        isNum(data.totalSessions) && data.totalSessions >= 1 && data.totalSessions <= 200 &&
+        isNum(data.completedSessions) && data.completedSessions >= 0 && data.completedSessions <= 200 &&
+        (!('registrationDate' in data) || (data.registrationDate is string && data.registrationDate.size() <= 20)) &&
+        data.lastVisitDate is string && data.lastVisitDate.size() <= 20 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicPatient(data) {
+      return data.keys().hasAll([
+          'id', 'patientCode', 'fullName', 'dateOfBirth', 'age', 'gender',
+          'phone', 'email', 'address', 'referredBy', 'primaryCondition',
+          'serviceId', 'painScore', 'isPostFracture', 'medicalFlags', 'notes',
+          'packageName', 'totalSessions', 'completedSessions', 'lastVisitDate',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'patientCode', 'fullName', 'dateOfBirth', 'age', 'gender',
+          'phone', 'email', 'address', 'referredBy', 'primaryCondition',
+          'serviceId', 'painScore', 'isPostFracture', 'medicalFlags', 'notes',
+          'packageName', 'totalSessions', 'completedSessions', 'registrationDate',
+          'lastVisitDate', 'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidClinicPatientPartA(data) &&
+        isValidClinicPatientPartB(data);
+    }
+
+    function isValidDeskBooking(data) {
+      return data.keys().hasAll([
+          'id', 'bookingCode', 'patientId', 'patientName', 'patientPhone',
+          'serviceId', 'serviceTitle', 'appointmentDate', 'timeSlot', 'slotKey',
+          'visitType', 'queueStatus', 'painScore', 'isPostFracture', 'notes',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookingCode', 'patientId', 'patientName', 'patientPhone',
+          'serviceId', 'serviceTitle', 'appointmentDate', 'timeSlot', 'slotKey',
+          'visitType', 'queueStatus', 'painScore', 'isPostFracture', 'notes',
+          'finalSubmitted', 'finalSubmittedAt', 'finalSubmittedBy',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.bookingCode is string && data.bookingCode.size() >= 3 && data.bookingCode.size() <= 32 &&
+        data.patientId is string && data.patientId.size() <= 128 &&
+        data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 120 &&
+        data.patientPhone is string && data.patientPhone.size() >= 7 && data.patientPhone.size() <= 24 &&
+        data.serviceId is string && data.serviceId.size() <= 80 &&
+        data.serviceTitle is string && data.serviceTitle.size() <= 140 &&
+        data.appointmentDate is string && data.appointmentDate.size() == 10 &&
+        data.timeSlot is string && data.timeSlot.size() <= 30 &&
+        data.slotKey is string && data.slotKey.size() <= 20 &&
+        data.visitType is string && data.visitType.size() <= 20 && data.visitType in ['Walk-In', 'Phone Desk', 'Home Visit', 'Follow-Up'] &&
+        data.queueStatus is string && data.queueStatus.size() <= 20 && data.queueStatus in ['waiting', 'checked_in', 'in_session', 'completed', 'cancelled'] &&
+        isNum(data.painScore) && data.painScore >= 1 && data.painScore <= 10 &&
+        data.isPostFracture is bool &&
+        data.notes is string && data.notes.size() <= 800 &&
+        (!('finalSubmitted' in data) || data.finalSubmitted is bool) &&
+        (!('finalSubmittedAt' in data) || (data.finalSubmittedAt is string && data.finalSubmittedAt.size() <= 64)) &&
+        (!('finalSubmittedBy' in data) || (data.finalSubmittedBy is string && data.finalSubmittedBy.size() <= 100)) &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicSlotBlock(data) {
+      return data.keys().hasAll([
+          'id', 'appointmentDate', 'timeSlot', 'slotKey', 'reason',
+          'recordCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'appointmentDate', 'timeSlot', 'slotKey', 'reason',
+          'recordCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.appointmentDate is string && data.appointmentDate.size() == 10 &&
+        data.timeSlot is string && data.timeSlot.size() <= 30 &&
+        data.slotKey is string && data.slotKey.size() <= 20 &&
+        data.reason is string && data.reason.size() <= 140 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicInvoicePartA(data) {
+      return data.id is string && isValidId(data.id) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() <= 40 &&
+        data.patientId is string && data.patientId.size() <= 128 &&
+        data.patientCode is string && data.patientCode.size() <= 40 &&
+        data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 120 &&
+        data.patientPhone is string && data.patientPhone.size() <= 24 &&
+        data.serviceId is string && data.serviceId.size() <= 80 &&
+        data.serviceTitle is string && data.serviceTitle.size() <= 140 &&
+        data.visitDate is string && data.visitDate.size() <= 20 &&
+        data.dueDate is string && data.dueDate.size() <= 20 &&
+        data.packageType is string && data.packageType.size() <= 40;
+    }
+
+    function isValidClinicInvoicePartB(data) {
+      return data.items is list && data.items.size() <= 30 && (data.items.size() == 0 || data.items[0] is map) &&
+        isNum(data.subtotal) && data.subtotal >= 0 &&
+        data.discountMode is string && data.discountMode.size() <= 10 && data.discountMode in ['percent', 'amount'] &&
+        isNum(data.discountPercent) && data.discountPercent >= 0 &&
+        isNum(data.discountAmount) && data.discountAmount >= 0 &&
+        isNum(data.taxPercent) && data.taxPercent >= 0 &&
+        isNum(data.taxAmount) && data.taxAmount >= 0 &&
+        isNum(data.totalAmount) && data.totalAmount >= 0 &&
+        isNum(data.amountPaid) && data.amountPaid >= 0 &&
+        isNum(data.balanceDue) && data.balanceDue >= 0;
+    }
+
+    function isValidClinicInvoicePartC(data) {
+      return data.paymentMethod is string && data.paymentMethod.size() <= 30 &&
+        data.paymentStatus is string && data.paymentStatus.size() <= 16 && data.paymentStatus in ['paid', 'partial', 'unpaid', 'void'] &&
+        data.referringDoctor is string && data.referringDoctor.size() <= 120 &&
+        data.initialReference is string && data.initialReference.size() <= 120 &&
+        data.notes is string && data.notes.size() <= 800 &&
+        data.payments is list && data.payments.size() <= 50 && (data.payments.size() == 0 || data.payments[0] is map) &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicInvoice(data) {
+      return data.keys().hasAll([
+          'id', 'invoiceNumber', 'patientId', 'patientCode', 'patientName',
+          'patientPhone', 'serviceId', 'serviceTitle', 'visitDate', 'dueDate',
+          'packageType', 'items', 'subtotal', 'discountMode', 'discountPercent',
+          'discountAmount', 'taxPercent', 'taxAmount', 'totalAmount',
+          'amountPaid', 'balanceDue', 'paymentMethod', 'paymentStatus',
+          'referringDoctor', 'initialReference', 'notes', 'payments',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'invoiceNumber', 'patientId', 'patientCode', 'patientName',
+          'patientPhone', 'serviceId', 'serviceTitle', 'visitDate', 'dueDate',
+          'packageType', 'items', 'subtotal', 'discountMode', 'discountPercent',
+          'discountAmount', 'taxPercent', 'taxAmount', 'totalAmount',
+          'amountPaid', 'balanceDue', 'paymentMethod', 'paymentStatus',
+          'referringDoctor', 'initialReference', 'notes', 'payments',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidClinicInvoicePartA(data) &&
+        isValidClinicInvoicePartB(data) &&
+        isValidClinicInvoicePartC(data);
+    }
+
+    function isValidClinicClinicalNote(data) {
+      return data.keys().hasAll([
+          'id', 'patientId', 'patientCode', 'patientName', 'visitDate',
+          'therapistName', 'painScore', 'subjective', 'objective',
+          'assessment', 'plan', 'nextFollowUpDate', 'romMeasurements',
+          'homeExercises', 'recordCreatedAt', 'recordUpdatedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'patientId', 'patientCode', 'patientName', 'visitDate',
+          'therapistName', 'painScore', 'subjective', 'objective',
+          'assessment', 'plan', 'nextFollowUpDate', 'romMeasurements',
+          'homeExercises', 'functionalStatus', 'patientEducation',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.patientId is string && data.patientId.size() <= 128 &&
+        data.patientCode is string && data.patientCode.size() <= 40 &&
+        data.patientName is string && data.patientName.size() <= 120 &&
+        data.visitDate is string && data.visitDate.size() <= 20 &&
+        data.therapistName is string && data.therapistName.size() <= 120 &&
+        isNum(data.painScore) && data.painScore >= 1 && data.painScore <= 10 &&
+        data.subjective is string && data.subjective.size() <= 2500 &&
+        data.objective is string && data.objective.size() <= 2500 &&
+        data.assessment is string && data.assessment.size() <= 2500 &&
+        data.plan is string && data.plan.size() <= 2500 &&
+        data.nextFollowUpDate is string && data.nextFollowUpDate.size() <= 20 &&
+        data.romMeasurements is list && data.romMeasurements.size() <= 25 && (data.romMeasurements.size() == 0 || data.romMeasurements[0] is map) &&
+        data.homeExercises is list && data.homeExercises.size() <= 40 && (data.homeExercises.size() == 0 || data.homeExercises[0] is map) &&
+        (!('functionalStatus' in data) || (data.functionalStatus is list && data.functionalStatus.size() <= 10)) &&
+        (!('patientEducation' in data) || data.patientEducation is map) &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicAssessmentPartA(data) {
+      return data.id is string && isValidId(data.id) &&
+        data.assessmentCode is string && data.assessmentCode.size() <= 40 &&
+        data.patientId is string && data.patientId.size() <= 128 &&
+        data.patientCode is string && data.patientCode.size() <= 40 &&
+        data.patientName is string && data.patientName.size() <= 120 &&
+        isNum(data.patientAge) && data.patientAge >= 0 && data.patientAge <= 120 &&
+        data.patientGender is string && data.patientGender.size() <= 10 && data.patientGender in ['Female', 'Male', 'Other'] &&
+        data.patientPhone is string && data.patientPhone.size() <= 24 &&
+        data.assessmentType is string && data.assessmentType.size() <= 120 &&
+        data.ipOpNumber is string && data.ipOpNumber.size() <= 80 &&
+        data.wardBedNo is string && data.wardBedNo.size() <= 80 &&
+        data.referredBy is string && data.referredBy.size() <= 120 &&
+        data.dateOfReference is string && data.dateOfReference.size() <= 24 &&
+        data.provisionalDiagnosis is string && data.provisionalDiagnosis.size() <= 500 &&
+        data.vitals is map;
+    }
+
+    function isValidClinicAssessmentPartB(data) {
+      return data.chiefComplaints is string && data.chiefComplaints.size() <= 2000 &&
+        data.consciousnessLevel is string && data.consciousnessLevel.size() <= 40 &&
+        data.traumaType is string && data.traumaType.size() <= 40 &&
+        data.pastMedicalSurgicalHistory is string && data.pastMedicalSurgicalHistory.size() <= 2000 &&
+        data.personalHistory is string && data.personalHistory.size() <= 1500 &&
+        data.modeOfAmbulation is string && data.modeOfAmbulation.size() <= 200 &&
+        data.painHistory is map &&
+        data.sleepDisturbance is string && data.sleepDisturbance.size() <= 24 &&
+        data.observation is string && data.observation.size() <= 1500 &&
+        data.generalInspection is string && data.generalInspection.size() <= 1500 &&
+        data.posture is string && data.posture.size() <= 1000 &&
+        data.attitudeOfLimb is string && data.attitudeOfLimb.size() <= 1000 &&
+        data.breathingPattern is string && data.breathingPattern.size() <= 500;
+    }
+
+    function isValidClinicAssessmentPartC(data) {
+      return data.localInspectionFlags is list && data.localInspectionFlags.size() <= 30 && (data.localInspectionFlags.size() == 0 || data.localInspectionFlags[0] is string) &&
+        data.localInspectionNotes is string && data.localInspectionNotes.size() <= 1500 &&
+        data.palpationFlags is list && data.palpationFlags.size() <= 30 && (data.palpationFlags.size() == 0 || data.palpationFlags[0] is string) &&
+        data.palpationNotes is string && data.palpationNotes.size() <= 1500 &&
+        data.examination is map &&
+        data.investigation is string && data.investigation.size() <= 1500 &&
+        data.postOpComplications is string && data.postOpComplications.size() <= 1500 &&
+        data.managementType is string && data.managementType.size() <= 60 &&
+        data.physiotherapyManagement is string && data.physiotherapyManagement.size() <= 2000 &&
+        data.treatmentPlan is string && data.treatmentPlan.size() <= 2000 &&
+        data.courseOfTreatment is string && data.courseOfTreatment.size() <= 2000;
+    }
+
+    function isValidClinicAssessmentPartD(data) {
+      return data.prognosis is string && data.prognosis.size() <= 1500 &&
+        data.assessedBy is string && data.assessedBy.size() <= 120 &&
+        data.assessedDateTime is string && data.assessedDateTime.size() <= 64 &&
+        data.consultantPhysiotherapist is string && data.consultantPhysiotherapist.size() <= 120 &&
+        data.consultantDateTime is string && data.consultantDateTime.size() <= 64 &&
+        (data.pdfDocument == null || data.pdfDocument is map) &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicAssessment(data) {
+      return data.keys().hasAll([
+          'id', 'assessmentCode', 'patientId', 'patientCode', 'patientName',
+          'patientAge', 'patientGender', 'patientPhone', 'assessmentType',
+          'ipOpNumber', 'wardBedNo', 'referredBy', 'dateOfReference',
+          'provisionalDiagnosis', 'vitals', 'chiefComplaints',
+          'consciousnessLevel', 'traumaType', 'pastMedicalSurgicalHistory',
+          'personalHistory', 'modeOfAmbulation', 'painHistory',
+          'sleepDisturbance', 'observation', 'generalInspection', 'posture',
+          'attitudeOfLimb', 'breathingPattern', 'localInspectionFlags',
+          'localInspectionNotes', 'palpationFlags', 'palpationNotes',
+          'examination', 'investigation', 'postOpComplications',
+          'managementType', 'physiotherapyManagement', 'treatmentPlan',
+          'courseOfTreatment', 'prognosis', 'assessedBy', 'assessedDateTime',
+          'consultantPhysiotherapist', 'consultantDateTime', 'pdfDocument',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'assessmentCode', 'patientId', 'patientCode', 'patientName',
+          'patientAge', 'patientGender', 'patientPhone', 'assessmentType',
+          'ipOpNumber', 'wardBedNo', 'referredBy', 'dateOfReference',
+          'provisionalDiagnosis', 'vitals', 'chiefComplaints',
+          'consciousnessLevel', 'traumaType', 'pastMedicalSurgicalHistory',
+          'personalHistory', 'modeOfAmbulation', 'painHistory',
+          'sleepDisturbance', 'observation', 'generalInspection', 'posture',
+          'attitudeOfLimb', 'breathingPattern', 'localInspectionFlags',
+          'localInspectionNotes', 'palpationFlags', 'palpationNotes',
+          'examination', 'investigation', 'postOpComplications',
+          'managementType', 'physiotherapyManagement', 'treatmentPlan',
+          'courseOfTreatment', 'prognosis', 'assessedBy', 'assessedDateTime',
+          'consultantPhysiotherapist', 'consultantDateTime', 'pdfDocument',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidClinicAssessmentPartA(data) &&
+        isValidClinicAssessmentPartB(data) &&
+        isValidClinicAssessmentPartC(data) &&
+        isValidClinicAssessmentPartD(data);
+    }
+
+    function isValidClinicExpense(data) {
+      return data.keys().hasAll([
+          'id', 'expenseDate', 'category', 'description', 'amount',
+          'paidVia', 'recordedBy', 'recordCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'expenseDate', 'category', 'description', 'amount',
+          'paidVia', 'recordedBy', 'recordCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.expenseDate is string && data.expenseDate.size() <= 20 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.description is string && data.description.size() <= 300 &&
+        isNum(data.amount) && data.amount >= 0 &&
+        data.paidVia is string && data.paidVia.size() <= 30 &&
+        data.recordedBy is string && data.recordedBy.size() <= 100 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicIncome(data) {
+      return data.keys().hasAll([
+          'id', 'incomeDate', 'category', 'description', 'amount',
+          'receivedVia', 'reference', 'patientName', 'recordedBy',
+          'recordCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'incomeDate', 'category', 'description', 'amount',
+          'receivedVia', 'reference', 'patientName', 'recordedBy',
+          'recordCreatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.incomeDate is string && data.incomeDate.size() <= 20 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.description is string && data.description.size() <= 300 &&
+        isNum(data.amount) && data.amount >= 0 &&
+        data.receivedVia is string && data.receivedVia.size() <= 30 &&
+        data.reference is string && data.reference.size() <= 120 &&
+        data.patientName is string && data.patientName.size() <= 120 &&
+        data.recordedBy is string && data.recordedBy.size() <= 100 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicInventory(data) {
+      return data.keys().hasAll([
+          'id', 'sku', 'name', 'category', 'unit', 'quantity', 'minStockLevel',
+          'unitCost', 'supplier', 'lastRestockedDate', 'notes',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'sku', 'name', 'category', 'unit', 'quantity', 'minStockLevel',
+          'unitCost', 'supplier', 'lastRestockedDate', 'notes',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.sku is string && data.sku.size() <= 60 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.unit is string && data.unit.size() <= 30 &&
+        isNum(data.quantity) && data.quantity >= 0 &&
+        isNum(data.minStockLevel) && data.minStockLevel >= 0 &&
+        isNum(data.unitCost) && data.unitCost >= 0 &&
+        data.supplier is string && data.supplier.size() <= 140 &&
+        data.lastRestockedDate is string && data.lastRestockedDate.size() <= 20 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicBillDue(data) {
+      return data.keys().hasAll([
+          'id', 'billRef', 'vendorName', 'category', 'description',
+          'billDate', 'dueDate', 'totalAmount', 'amountPaid', 'balanceDue',
+          'status', 'recurring', 'notes', 'payments', 'recordedBy',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'billRef', 'vendorName', 'category', 'description',
+          'billDate', 'dueDate', 'totalAmount', 'amountPaid', 'balanceDue',
+          'status', 'recurring', 'notes', 'payments', 'recordedBy',
+          'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.billRef is string && data.billRef.size() <= 60 &&
+        data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 140 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.billDate is string && data.billDate.size() <= 20 &&
+        data.dueDate is string && data.dueDate.size() <= 20 &&
+        isNum(data.totalAmount) && data.totalAmount >= 0 &&
+        isNum(data.amountPaid) && data.amountPaid >= 0 &&
+        isNum(data.balanceDue) && data.balanceDue >= 0 &&
+        data.status is string && data.status in ['pending', 'partial', 'paid', 'overdue'] &&
+        data.recurring is string && data.recurring in ['One-Time', 'Monthly', 'Quarterly', 'Yearly'] &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.payments is list && data.payments.size() <= 50 && (data.payments.size() == 0 || data.payments[0] is map) &&
+        data.recordedBy is string && data.recordedBy.size() <= 100 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCarePlusSettings(data) {
+      return data.keys().hasAll([
+          'botName', 'welcomeMessage', 'strictMode', 'notFoundMessage',
+          'maxContextChunks', 'lastTrainedAt', 'recordUpdatedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'botName', 'welcomeMessage', 'strictMode', 'notFoundMessage',
+          'maxContextChunks', 'lastTrainedAt', 'recordUpdatedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.botName is string && data.botName.size() >= 1 && data.botName.size() <= 80 &&
+        data.welcomeMessage is string && data.welcomeMessage.size() <= 600 &&
+        data.strictMode is bool &&
+        data.notFoundMessage is string && data.notFoundMessage.size() <= 600 &&
+        isNum(data.maxContextChunks) && data.maxContextChunks >= 3 && data.maxContextChunks <= 20 &&
+        data.lastTrainedAt is string && data.lastTrainedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCarePlusSource(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'sourceType', 'mimeType', 'fileExt', 'fileSize',
+          'chunkCount', 'wordCount', 'extractionMethod', 'status',
+          'summary', 'tags', 'uploadedBy', 'recordCreatedAt',
+          'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'sourceType', 'mimeType', 'fileExt', 'fileSize',
+          'chunkCount', 'wordCount', 'extractionMethod', 'status',
+          'summary', 'tags', 'uploadedBy', 'recordCreatedAt',
+          'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 180 &&
+        data.sourceType is string && data.sourceType in ['file', 'manual', 'qa'] &&
+        data.mimeType is string && data.mimeType.size() <= 120 &&
+        data.fileExt is string && data.fileExt.size() <= 16 &&
+        isNum(data.fileSize) && data.fileSize >= 0 &&
+        isNum(data.chunkCount) && data.chunkCount >= 0 &&
+        isNum(data.wordCount) && data.wordCount >= 0 &&
+        data.extractionMethod is string && data.extractionMethod.size() <= 100 &&
+        data.status is string && data.status in ['trained', 'processing', 'error'] &&
+        data.summary is string && data.summary.size() <= 400 &&
+        data.tags is list && data.tags.size() <= 12 && (data.tags.size() == 0 || data.tags[0] is string) &&
+        data.uploadedBy is string && data.uploadedBy.size() <= 100 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCarePlusChunkBatch(data) {
+      return data.keys().hasAll([
+          'id', 'sourceId', 'batchIndex', 'chunkCount', 'chunksJson',
+          'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'sourceId', 'batchIndex', 'chunkCount', 'chunksJson',
+          'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.sourceId is string && isValidId(data.sourceId) &&
+        isNum(data.batchIndex) && data.batchIndex >= 0 &&
+        isNum(data.chunkCount) && data.chunkCount >= 0 &&
+        data.chunksJson is string && data.chunksJson.size() <= 850000 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicClaimBillPartA(data) {
+      return data.id is string && isValidId(data.id) &&
+        data.claimNumber is string && data.claimNumber.size() >= 2 && data.claimNumber.size() <= 40 &&
+        data.issueDate is string && data.issueDate.size() <= 20 &&
+        data.claimType is string && data.claimType.size() <= 80 &&
+        data.preferredFormat is string && data.preferredFormat in ['a4_official', 'a5_compact', 'consolidated_clinical'] &&
+        (!('sourceInvoiceId' in data) || (data.sourceInvoiceId is string && data.sourceInvoiceId.size() <= 128)) &&
+        (!('sourceInvoiceNumbers' in data) || (data.sourceInvoiceNumbers is string && data.sourceInvoiceNumbers.size() <= 200)) &&
+        data.patientId is string && data.patientId.size() <= 128 &&
+        data.patientCode is string && data.patientCode.size() <= 40 &&
+        data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 120 &&
+        (!('patientAge' in data) || (isNum(data.patientAge) && data.patientAge >= 0 && data.patientAge <= 120)) &&
+        (!('patientGender' in data) || (data.patientGender is string && data.patientGender.size() <= 16)) &&
+        data.patientPhone is string && data.patientPhone.size() <= 24 &&
+        data.patientAddress is string && data.patientAddress.size() <= 300;
+    }
+
+    function isValidClinicClaimBillPartB(data) {
+      return data.insurerName is string && data.insurerName.size() <= 160 &&
+        data.policyNumber is string && data.policyNumber.size() <= 100 &&
+        data.employeeOrClaimId is string && data.employeeOrClaimId.size() <= 100 &&
+        data.referringDoctor is string && data.referringDoctor.size() <= 120 &&
+        data.diagnosis is string && data.diagnosis.size() <= 400 &&
+        data.treatmentFromDate is string && data.treatmentFromDate.size() <= 20 &&
+        data.treatmentToDate is string && data.treatmentToDate.size() <= 20 &&
+        isNum(data.totalSessions) && data.totalSessions >= 1 && data.totalSessions <= 500 &&
+        data.clinicRegNumber is string && data.clinicRegNumber.size() <= 120 &&
+        data.doctorRegNumber is string && data.doctorRegNumber.size() <= 120 &&
+        data.items is list && data.items.size() <= 40 && (data.items.size() == 0 || data.items[0] is map);
+    }
+
+    function isValidClinicClaimBillPartC(data) {
+      return isNum(data.grossTotal) && data.grossTotal >= 0 &&
+        isNum(data.discountAmount) && data.discountAmount >= 0 &&
+        isNum(data.taxAmount) && data.taxAmount >= 0 &&
+        isNum(data.netClaimAmount) && data.netClaimAmount >= 0 &&
+        isNum(data.amountPaid) && data.amountPaid >= 0 &&
+        isNum(data.balanceDue) && data.balanceDue >= 0 &&
+        data.paymentMode is string && data.paymentMode.size() <= 30 &&
+        data.paymentReference is string && data.paymentReference.size() <= 120 &&
+        data.clinicalSummaryNote is string && data.clinicalSummaryNote.size() <= 1500 &&
+        data.declarationNote is string && data.declarationNote.size() <= 800 &&
+        data.issuedBy is string && data.issuedBy.size() <= 100 &&
+        data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64 &&
+        data.recordUpdatedAt is string && data.recordUpdatedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicClaimBill(data) {
+      return data.keys().hasAll([
+          'id', 'claimNumber', 'issueDate', 'claimType', 'preferredFormat',
+          'patientId', 'patientCode', 'patientName', 'patientPhone', 'patientAddress',
+          'insurerName', 'policyNumber', 'employeeOrClaimId', 'referringDoctor',
+          'diagnosis', 'treatmentFromDate', 'treatmentToDate', 'totalSessions',
+          'clinicRegNumber', 'doctorRegNumber', 'items', 'grossTotal',
+          'discountAmount', 'taxAmount', 'netClaimAmount', 'amountPaid', 'balanceDue',
+          'paymentMode', 'paymentReference', 'clinicalSummaryNote', 'declarationNote',
+          'issuedBy', 'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'claimNumber', 'issueDate', 'claimType', 'preferredFormat',
+          'sourceInvoiceId', 'sourceInvoiceNumbers', 'patientId', 'patientCode',
+          'patientName', 'patientAge', 'patientGender', 'patientPhone', 'patientAddress',
+          'insurerName', 'policyNumber', 'employeeOrClaimId', 'referringDoctor',
+          'diagnosis', 'treatmentFromDate', 'treatmentToDate', 'totalSessions',
+          'clinicRegNumber', 'doctorRegNumber', 'items', 'grossTotal',
+          'discountAmount', 'taxAmount', 'netClaimAmount', 'amountPaid', 'balanceDue',
+          'paymentMode', 'paymentReference', 'clinicalSummaryNote', 'declarationNote',
+          'issuedBy', 'recordCreatedAt', 'recordUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidClinicClaimBillPartA(data) &&
+        isValidClinicClaimBillPartB(data) &&
+        isValidClinicClaimBillPartC(data);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Appointments (Owner-scoped PII + Atomic SlotLock Gate)
+    match /appointments/{appointmentId} {
+      allow get: if isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid);
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().clinicNotes == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/slotLocks/$(incoming().appointmentDate + '_' + incoming().slotKey)) &&
+        getAfter(/databases/$(database)/documents/slotLocks/$(incoming().appointmentDate + '_' + incoming().slotKey)).data.appointmentId == appointmentId;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().bookingCode == existing().bookingCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'patientName', 'patientPhone', 'patientEmail',
+              'serviceId', 'serviceTitle',
+              'appointmentDate', 'timeSlot', 'slotKey',
+              'painScore', 'isPostFracture', 'notes',
+              'clinicNotes', 'status', 'updatedAt'
+            ]) &&
+            (
+              incoming().status == 'cancelled' ||
+              (
+                incoming().appointmentDate == existing().appointmentDate &&
+                incoming().slotKey == existing().slotKey &&
+                existing().status != 'cancelled'
+              ) ||
+              (
+                existsAfter(/databases/$(database)/documents/slotLocks/$(incoming().appointmentDate + '_' + incoming().slotKey)) &&
+                getAfter(/databases/$(database)/documents/slotLocks/$(incoming().appointmentDate + '_' + incoming().slotKey)).data.appointmentId == appointmentId
+              )
+            )
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status in ['pending', 'confirmed'] &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+
+    // 2. Slot Locks (PII-free availability ledger)
+    match /slotLocks/{slotId} {
+      allow get: if resource == null || existing().lockType in ['booked', 'blocked'];
+      allow list: if resource.data.lockType in ['booked', 'blocked'];
+
+      allow create: if isVerifiedUser() &&
+        isValidId(slotId) &&
+        isValidSlotLock(incoming()) &&
+        slotId == (incoming().appointmentDate + '_' + incoming().slotKey) &&
+        incoming().createdAt == request.time && (
+          (
+            isAdmin() &&
+            incoming().lockType == 'blocked'
+          ) ||
+          (
+            isAdmin() &&
+            incoming().lockType == 'booked' &&
+            isValidId(incoming().appointmentId) &&
+            existsAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)) &&
+            getAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.appointmentDate == incoming().appointmentDate &&
+            getAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.slotKey == incoming().slotKey
+          ) ||
+          (
+            incoming().lockType == 'booked' &&
+            isValidId(incoming().appointmentId) &&
+            existsAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)) &&
+            getAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.userId == request.auth.uid
+          )
+        );
+
+      allow update: if isAdmin() &&
+        isValidId(slotId) &&
+        isValidSlotLock(incoming()) &&
+        existing().lockType == 'blocked' &&
+        incoming().lockType == 'blocked' &&
+        incoming().appointmentDate == existing().appointmentDate &&
+        incoming().timeSlot == existing().timeSlot &&
+        incoming().slotKey == existing().slotKey &&
+        incoming().appointmentId == existing().appointmentId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['reason']);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(slotId) && (
+          isAdmin() ||
+          (
+            existing().lockType == 'booked' &&
+            isValidId(existing().appointmentId) &&
+            get(/databases/$(database)/documents/appointments/$(existing().appointmentId)).data.userId == request.auth.uid
+          )
+        );
+    }
+
+    // 3. Testimonials (Public reads for approved only; admin moderation & editing)
+    match /testimonials/{testimonialId} {
+      allow get: if existing().status == 'approved' || isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid);
+      allow list: if resource.data.status == 'approved' || isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(testimonialId) &&
+        isValidTestimonial(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().status == 'pending' || isAdmin());
+
+      allow update: if isAdmin() &&
+        isValidId(testimonialId) &&
+        isValidTestimonial(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'patientName', 'patientRole', 'conditionTag', 'outcomeMetric',
+          'quote', 'rating', 'status', 'language', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(testimonialId);
+    }
+
+    // 4. Admins Roster (Separate Admin Portal authorization)
+    match /admins/{adminUid} {
+      allow get: if isAdmin() || (isVerifiedUser() && adminUid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'email']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // 5. Public Website CMS (Readable publicly for docId 'main', admin-managed writes)
+    match /clinicCmsPublic/{docId} {
+      allow get: if isValidId(docId) && (docId == 'main' || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(docId) &&
+        isValidClinicCmsPublic(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(docId) &&
+        isValidClinicCmsPublic(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'clinicProfile', 'media', 'sectionCopy', 'features',
+          'services', 'fracturePhases', 'bodyZones', 'timeSlots',
+          'showcaseTestimonials', 'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // 6. Clinic Desk Governance Settings (Strict Admin/Specialist only)
+    match /clinicCmsDesk/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow create: if isAdmin() &&
+        isValidId(docId) &&
+        isValidClinicCmsDesk(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(docId) &&
+        isValidClinicCmsDesk(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'portalTitle', 'deskNotice', 'currencySymbol',
+          'consultationFee', 'homeVisitSurcharge', 'taxPercent',
+          'allowDeskDiscounts', 'maxDiscountPercent', 'invoicePrefix',
+          'upiId', 'upiMerchantName', 'upiQrConfig', 'features', 'serviceFees',
+          'billingProcedures', 'assessmentTypes', 'updatedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // 7. Registered Clinic Patients (Admin/Specialist only)
+    match /clinicPatients/{patientId} {
+      allow get: if isAdmin() && isValidId(patientId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(patientId) &&
+        isValidClinicPatient(incoming()) &&
+        incoming().id == patientId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(patientId) &&
+        isValidClinicPatient(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'patientCode', 'fullName', 'dateOfBirth', 'age', 'gender',
+          'phone', 'email', 'address', 'referredBy', 'primaryCondition',
+          'serviceId', 'painScore', 'isPostFracture', 'medicalFlags', 'notes',
+          'packageName', 'totalSessions', 'completedSessions', 'registrationDate',
+          'lastVisitDate', 'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(patientId);
+    }
+
+    // 8. Front-Desk Bookings Queue (Admin/Specialist only)
+    match /deskBookings/{bookingId} {
+      allow get: if isAdmin() && isValidId(bookingId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(bookingId) &&
+        isValidDeskBooking(incoming()) &&
+        incoming().id == bookingId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(bookingId) &&
+        isValidDeskBooking(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookingCode', 'patientId', 'patientName', 'patientPhone',
+          'serviceId', 'serviceTitle', 'appointmentDate', 'timeSlot', 'slotKey',
+          'visitType', 'queueStatus', 'painScore', 'isPostFracture', 'notes',
+          'finalSubmitted', 'finalSubmittedAt', 'finalSubmittedBy',
+          'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(bookingId);
+    }
+
+    // 9. Clinic Slot Blocks (Admin/Specialist only)
+    match /clinicSlotBlocks/{blockId} {
+      allow get: if isAdmin() && isValidId(blockId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(blockId) &&
+        isValidClinicSlotBlock(incoming()) &&
+        incoming().id == blockId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(blockId) &&
+        isValidClinicSlotBlock(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['reason', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(blockId);
+    }
+
+    // 10. Patient Invoices & Payments (Admin/Specialist only)
+    match /clinicInvoices/{invoiceId} {
+      allow get: if isAdmin() && isValidId(invoiceId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(invoiceId) &&
+        isValidClinicInvoice(incoming()) &&
+        incoming().id == invoiceId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(invoiceId) &&
+        isValidClinicInvoice(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'invoiceNumber', 'patientId', 'patientCode', 'patientName',
+          'patientPhone', 'serviceId', 'serviceTitle', 'visitDate', 'dueDate',
+          'packageType', 'items', 'subtotal', 'discountMode', 'discountPercent',
+          'discountAmount', 'taxPercent', 'taxAmount', 'totalAmount',
+          'amountPaid', 'balanceDue', 'paymentMethod', 'paymentStatus',
+          'referringDoctor', 'initialReference', 'notes', 'payments',
+          'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    // 11. Clinical SOAP Notes (Admin/Specialist only)
+    match /clinicClinicalNotes/{noteId} {
+      allow get: if isAdmin() && isValidId(noteId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(noteId) &&
+        isValidClinicClinicalNote(incoming()) &&
+        incoming().id == noteId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(noteId) &&
+        isValidClinicClinicalNote(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'patientId', 'patientCode', 'patientName', 'visitDate',
+          'therapistName', 'painScore', 'subjective', 'objective',
+          'assessment', 'plan', 'nextFollowUpDate', 'romMeasurements',
+          'homeExercises', 'functionalStatus', 'patientEducation',
+          'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(noteId);
+    }
+
+    // 12. Initial Orthopedic Assessments (Admin/Specialist only)
+    match /clinicAssessments/{assessmentId} {
+      allow get: if isAdmin() && isValidId(assessmentId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(assessmentId) &&
+        isValidClinicAssessment(incoming()) &&
+        incoming().id == assessmentId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(assessmentId) &&
+        isValidClinicAssessment(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'assessmentCode', 'patientId', 'patientCode', 'patientName',
+          'patientAge', 'patientGender', 'patientPhone', 'assessmentType',
+          'ipOpNumber', 'wardBedNo', 'referredBy', 'dateOfReference',
+          'provisionalDiagnosis', 'vitals', 'chiefComplaints',
+          'consciousnessLevel', 'traumaType', 'pastMedicalSurgicalHistory',
+          'personalHistory', 'modeOfAmbulation', 'painHistory',
+          'sleepDisturbance', 'observation', 'generalInspection', 'posture',
+          'attitudeOfLimb', 'breathingPattern', 'localInspectionFlags',
+          'localInspectionNotes', 'palpationFlags', 'palpationNotes',
+          'examination', 'investigation', 'postOpComplications',
+          'managementType', 'physiotherapyManagement', 'treatmentPlan',
+          'courseOfTreatment', 'prognosis', 'assessedBy', 'assessedDateTime',
+          'consultantPhysiotherapist', 'consultantDateTime', 'pdfDocument',
+          'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(assessmentId);
+    }
+
+    // 13. Clinic Expenses Ledger (Admin/Specialist only)
+    match /clinicExpenses/{expenseId} {
+      allow get: if isAdmin() && isValidId(expenseId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(expenseId) &&
+        isValidClinicExpense(incoming()) &&
+        incoming().id == expenseId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(expenseId) &&
+        isValidClinicExpense(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'expenseDate', 'category', 'description', 'amount',
+          'paidVia', 'recordedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(expenseId);
+    }
+
+    // 14. Clinic Direct Income Ledger (Admin/Specialist only)
+    match /clinicIncomes/{incomeId} {
+      allow get: if isAdmin() && isValidId(incomeId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(incomeId) &&
+        isValidClinicIncome(incoming()) &&
+        incoming().id == incomeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(incomeId) &&
+        isValidClinicIncome(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'incomeDate', 'category', 'description', 'amount',
+          'receivedVia', 'reference', 'patientName', 'recordedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(incomeId);
+    }
+
+    // 15. Clinic Inventory Stock Ledger (Admin/Specialist only)
+    match /clinicInventory/{itemId} {
+      allow get: if isAdmin() && isValidId(itemId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidClinicInventory(incoming()) &&
+        incoming().id == itemId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidClinicInventory(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sku', 'name', 'category', 'unit', 'quantity', 'minStockLevel',
+          'unitCost', 'supplier', 'lastRestockedDate', 'notes',
+          'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 16. Official Patient Claim Bills (Admin/Specialist only)
+    match /clinicClaimBills/{claimId} {
+      allow get: if isAdmin() && isValidId(claimId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(claimId) &&
+        isValidClinicClaimBill(incoming()) &&
+        incoming().id == claimId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(claimId) &&
+        isValidClinicClaimBill(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'claimNumber', 'issueDate', 'claimType', 'preferredFormat',
+          'sourceInvoiceId', 'sourceInvoiceNumbers', 'patientId', 'patientCode',
+          'patientName', 'patientAge', 'patientGender', 'patientPhone', 'patientAddress',
+          'insurerName', 'policyNumber', 'employeeOrClaimId', 'referringDoctor',
+          'diagnosis', 'treatmentFromDate', 'treatmentToDate', 'totalSessions',
+          'clinicRegNumber', 'doctorRegNumber', 'items', 'grossTotal',
+          'discountAmount', 'taxAmount', 'netClaimAmount', 'amountPaid', 'balanceDue',
+          'paymentMode', 'paymentReference', 'clinicalSummaryNote', 'declarationNote',
+          'issuedBy', 'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(claimId);
+    }
+
+    // 17. Clinic-Side Bill Dues & Vendor Payables (Admin/Specialist only)
+    match /clinicBillDues/{dueId} {
+      allow get: if isAdmin() && isValidId(dueId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(dueId) &&
+        isValidClinicBillDue(incoming()) &&
+        incoming().id == dueId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(dueId) &&
+        isValidClinicBillDue(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'billRef', 'vendorName', 'category', 'description',
+          'billDate', 'dueDate', 'totalAmount', 'amountPaid', 'balanceDue',
+          'status', 'recurring', 'notes', 'payments', 'recordedBy',
+          'recordUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(dueId);
+    }
+
+    // 18. Care+ AI Bot Settings (Admin only)
+    match /carePlusSettings/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        docId == 'main' &&
+        isValidCarePlusSettings(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        docId == 'main' &&
+        isValidCarePlusSettings(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && docId == 'main';
+    }
+
+    // 19. Care+ AI Bot Trained Sources Metadata (Admin only)
+    match /carePlusSources/{sourceId} {
+      allow get: if isAdmin() && isValidId(sourceId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(sourceId) &&
+        isValidCarePlusSource(incoming()) &&
+        incoming().id == sourceId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(sourceId) &&
+        isValidCarePlusSource(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    // 20. Care+ AI Bot Batched Extracted Knowledge Chunks (Admin only)
+    match /carePlusChunks/{batchId} {
+      allow get: if isAdmin() && isValidId(batchId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(batchId) &&
+        isValidCarePlusChunkBatch(incoming()) &&
+        incoming().id == batchId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(batchId) &&
+        isValidCarePlusChunkBatch(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(batchId);
+    }
+  }
+}

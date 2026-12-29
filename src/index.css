@@ -1,0 +1,369 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #FAF8FF;
+    color: #170F26;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button, a, select, input, textarea {
+    touch-action: manipulation;
+  }
+
+  [data-input="touch"] input[type="range"] {
+    min-height: 36px;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #170f26 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  /* Priority 1: When a printable modal (Receipt, Claim Bill, Pass, Assessment, SOAP Note) is open, hide ALL background pages/tabs cleanly */
+  body:has(.printable-modal) *:not(:has(.printable-modal)):not(.printable-modal):not(.printable-modal *) {
+    display: none !important;
+  }
+
+  body:has(.printable-modal) *:has(.printable-modal),
+  body:has(.printable-modal) .printable-modal {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    transform: none !important;
+    backdrop-filter: none !important;
+  }
+
+  body:has(.printable-modal) .printable-modal > * {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  body:has(.printable-modal) .printable-modal .no-print {
+    display: none !important;
+  }
+
+  /* Priority 2: When no printable modal is open, isolate the active page's .printable-clinic-report or .printable-appointment-pass */
+  body:not(:has(.printable-modal)):has(.printable-clinic-report, .printable-appointment-pass)
+    *:not(:has(.printable-clinic-report, .printable-appointment-pass)):not(.printable-clinic-report):not(.printable-clinic-report *):not(.printable-appointment-pass):not(.printable-appointment-pass *) {
+    display: none !important;
+  }
+
+  body:not(:has(.printable-modal)):has(.printable-clinic-report, .printable-appointment-pass)
+    *:has(.printable-clinic-report, .printable-appointment-pass) {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    transform: none !important;
+  }
+
+  .printable-appointment-pass,
+  .printable-clinic-report {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .printable-appointment-pass,
+  .printable-single-page {
+    max-width: 100% !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .printable-a5-compact {
+    max-width: 148mm !important;
+    margin: 0 auto !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-avoid-break {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-page-break-before {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  .printable-clinic-report tr,
+  .printable-clinic-report thead,
+  .printable-clinic-report table {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
+
+/* ============================================================================
+   Seasonal Christmas Theme — Strictly Scoped to Super Admin, Admin & Clinic Portals
+   (Never applied to the public User Website or Review/Nalam Portal)
+   Non-disruptive, high-contrast, hidden during print & reduced-motion.
+   ============================================================================ */
+
+.xmas-garland-bar {
+  background: linear-gradient(
+    90deg,
+    #0d4f3c 0%,
+    #b91c1c 22%,
+    #d97706 42%,
+    #0f766e 60%,
+    #b91c1c 80%,
+    #0d4f3c 100%
+  );
+  opacity: 0.92;
+}
+
+@keyframes xmas-snow-fall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--xmas-drift, 12px), 52vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(0, 104vh, 0) rotate(360deg);
+  }
+}
+
+.xmas-snowflake {
+  animation-name: xmas-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes xmas-bulb-twinkle {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(0.84);
+  }
+}
+
+.xmas-bulb {
+  animation: xmas-bulb-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes xmas-sleigh-glide {
+  0% {
+    transform: translate3d(-180px, 6px, 0);
+  }
+  25% {
+    transform: translate3d(25vw, 0px, 0);
+  }
+  50% {
+    transform: translate3d(52vw, 8px, 0);
+  }
+  75% {
+    transform: translate3d(78vw, 1px, 0);
+  }
+  100% {
+    transform: translate3d(112vw, 5px, 0);
+  }
+}
+
+.xmas-santa-sleigh {
+  animation: xmas-sleigh-glide 36s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow-container,
+  .xmas-santa-track {
+    display: none !important;
+  }
+  .xmas-bulb {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .xmas-garland-bar,
+  .xmas-lights-row,
+  .xmas-santa-track,
+  .xmas-snow-container {
+    display: none !important;
+  }
+}
+
+/* Light portals: Admin Portal & Clinic Portal (Dynamic Festival Variables) */
+.portal-theme-active {
+  background-color: var(--pt-light-canvas, #f4faf7) !important;
+  background-image:
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--pt-accent-2, #0f5132) 8%, transparent), transparent 48%),
+    radial-gradient(ellipse at bottom left, color-mix(in srgb, var(--pt-accent, #b91c1c) 5%, transparent), transparent 46%) !important;
+}
+
+.portal-theme-active aside {
+  background: linear-gradient(180deg, var(--pt-sidebar-from, #0d3f31) 0%, var(--pt-sidebar-to, #061e17) 100%) !important;
+  border-right-color: color-mix(in srgb, var(--pt-gold, #f59e0b) 28%, transparent) !important;
+}
+
+.portal-theme-active > div > header {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-bottom-color: color-mix(in srgb, var(--pt-accent-2, #0f5132) 22%, #e5e7eb) !important;
+}
+
+.portal-theme-active aside button[class*='bg-[#5B21B6]'],
+.portal-theme-active aside button[class*='bg-white/15'] {
+  background: linear-gradient(90deg, var(--pt-accent, #b91c1c) 0%, var(--pt-accent-2, #0f5132) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--pt-gold, #f59e0b) 45%, transparent) !important;
+  color: #ffffff !important;
+}
+
+.portal-theme-active aside [class*='text-purple-300'] {
+  color: var(--pt-gold, #fde68a) !important;
+}
+
+.portal-theme-active aside [class*='text-purple-200'] {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+
+.portal-theme-active-gate header,
+.portal-theme-active-banner {
+  background: linear-gradient(95deg, var(--pt-sidebar-from, #0d3f31) 0%, var(--pt-accent-2, #115e49) 55%, var(--pt-accent, #7f1d1d) 100%) !important;
+  border-bottom-color: color-mix(in srgb, var(--pt-gold, #f59e0b) 40%, transparent) !important;
+}
+
+/* Dark portal: Super Admin Portal (Dynamic Festival Variables) */
+.portal-theme-active-dark {
+  background-color: var(--pt-dark-canvas, #061a14) !important;
+  background-image:
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--pt-accent-2, #0f5132) 24%, transparent), transparent 50%),
+    radial-gradient(ellipse at bottom left, color-mix(in srgb, var(--pt-accent, #b91c1c) 14%, transparent), transparent 50%) !important;
+}
+
+.portal-theme-active-dark aside {
+  background: linear-gradient(180deg, var(--pt-sidebar-from, #0a2a21) 0%, var(--pt-sidebar-to, #071f18) 100%) !important;
+  border-right-color: color-mix(in srgb, var(--pt-gold, #f59e0b) 24%, transparent) !important;
+}
+
+.portal-theme-active-dark > div > header {
+  background-color: color-mix(in srgb, var(--pt-sidebar-from, #0a2a21) 92%, #000000) !important;
+  border-bottom-color: color-mix(in srgb, var(--pt-gold, #f59e0b) 24%, transparent) !important;
+}
+
+.portal-theme-active-dark main [class*='bg-[#180E38]'] {
+  background-color: var(--pt-dark-card, #0d2a21) !important;
+  border-color: color-mix(in srgb, var(--pt-gold, #f59e0b) 18%, transparent) !important;
+}
+
+.portal-theme-active-dark main [class*='bg-[#0F0824]'] {
+  background-color: var(--pt-dark-canvas, #061913) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.portal-theme-active-dark-card {
+  background-color: var(--pt-dark-card, #0b241d) !important;
+  border-color: color-mix(in srgb, var(--pt-gold, #f59e0b) 30%, transparent) !important;
+}
+
+/* Performance: GPU containment for decorative layers & lazy off-screen section rendering */
+.xmas-lights-row,
+.xmas-santa-track,
+.xmas-snow-container {
+  contain: layout style paint;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 640px;
+}

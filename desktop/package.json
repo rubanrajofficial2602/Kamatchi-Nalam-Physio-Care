@@ -1,0 +1,59 @@
+{
+  "name": "kamatchi-nalam-desktop",
+  "productName": "Kamatchi Nalam Physio Care",
+  "version": "1.0.0",
+  "description": "Windows Desktop App for Kamatchi Nalam Physio Care — Clinic, Admin & Super Admin Portals",
+  "main": "main.cjs",
+  "author": "Kamatchi Nalam Physio Care",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "35.1.5",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.kamatchinalamphysiocare.desktop",
+    "productName": "Kamatchi Nalam Physio Care",
+    "copyright": "Copyright © 2026 Kamatchi Nalam Physio Care",
+    "directories": {
+      "output": "dist-installer"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "KamatchiNalam-PhysioCare-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Kamatchi Nalam Physio Care",
+      "installerIcon": "assets/icon.png",
+      "uninstallerIcon": "assets/icon.png"
+    },
+    "portable": {
+      "artifactName": "KamatchiNalam-PhysioCare-Portable-${version}.${ext}"
+    }
+  }
+}

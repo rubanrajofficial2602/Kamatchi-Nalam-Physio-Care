@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /courses
+Allow: /review
+Disallow: /admin
+Disallow: /clinic
+Disallow: /desk
+Disallow: /super-admin
+Disallow: /superadmin
+Disallow: /api/
+
+Sitemap: https://kamatchinalamphysiocare.com/sitemap.xml
