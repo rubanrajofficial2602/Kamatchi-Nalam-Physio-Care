@@ -46,8 +46,6 @@
     ],
     "win": {
       "icon": "assets/icon.ico",
-      "publisherName": "Kamatchi Nalam Physio Care",
-      "legalTrademarks": "Kamatchi Nalam Physio Care",
       "requestedExecutionLevel": "asInvoker",
       "verifyUpdateCodeSignature": false,
       "target": [
