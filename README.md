@@ -1,6 +1,8 @@
 # Kamatchi Nalam Physio Care
 
-Comprehensive physiotherapy clinic management platform featuring a bilingual public website, **Clinic Desk Portal**, **Admin Portal**, **Super Admin Portal**, and an **Advanced Windows Desktop App (v1.1.0)** powered by React, Vite, Express, TypeScript, and Firebase Firestore.
+Comprehensive physiotherapy clinic management platform featuring a bilingual public website, **Clinic Desk Portal**, **Admin Portal**, **Super Admin Portal**, and an **Advanced Windows Desktop App (v1.1.2)** powered by React, Vite, Express, TypeScript, and Firebase Firestore.
+
+> **Direct Windows App Download (no ZIP extraction):** [Download Latest Installer (.exe)](https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest)
 
 ---
 
