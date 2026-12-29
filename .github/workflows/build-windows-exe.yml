@@ -1,4 +1,4 @@
-name: Build & Publish Windows Desktop App (.exe)
+name: Build & Publish All Windows Support Files
 
 on:
   workflow_dispatch:
@@ -31,13 +31,13 @@ jobs:
         run: |
           $pkg = Get-Content -Raw -Path desktop/package.json | ConvertFrom-Json
           "version=$($pkg.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-          Write-Host "Building Kamatchi Nalam Desktop v$($pkg.version)"
+          Write-Host "Building ALL Windows support files for Kamatchi Nalam Desktop v$($pkg.version)"
 
       - name: Install desktop dependencies
         working-directory: desktop
         run: npm install --no-audit --no-fund
 
-      - name: Build Clean Windows NSIS Installer
+      - name: Build Windows Installers (x64 & ia32) and Unpacked ZIPs (x64 & ia32)
         working-directory: desktop
         shell: pwsh
         env:
@@ -48,63 +48,89 @@ jobs:
             $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
             Remove-Item Env:WIN_CSC_LINK -ErrorAction SilentlyContinue
             Remove-Item Env:WIN_CSC_KEY_PASSWORD -ErrorAction SilentlyContinue
-            Write-Host "Building unsigned NSIS installer (add WIN_CSC_LINK secret later for full SmartScreen signing)."
+            Write-Host "Building unsigned Windows packages (add WIN_CSC_LINK secret later for full SmartScreen signing)."
           } else {
-            Write-Host "Building code-signed NSIS installer with Authenticode certificate."
+            Write-Host "Building code-signed Windows packages with Authenticode certificate."
           }
-          npx electron-builder --win nsis --x64 --publish never
+          npx electron-builder --win nsis zip --x64 --ia32 --publish never
 
-      - name: Generate SHA-256 Checksum
+      - name: Bundle Zero-Installer Windows Launchers (.bat & .url)
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist-installer | Out-Null
+          $launcherZip = "dist-installer/KamatchiNalam-NoInstall-Launchers-$ver.zip"
+          Compress-Archive -Path "windows-launchers/*" -DestinationPath $launcherZip -Force
+          Copy-Item -Path "windows-launchers/*.bat" -Destination "dist-installer/" -Force
+          Copy-Item -Path "windows-launchers/*.url" -Destination "dist-installer/" -Force
+          Write-Host "Packaged zero-installer launchers into $launcherZip"
+
+      - name: Generate SHA-256 Checksums for All Windows Files
         id: checksum
         working-directory: desktop
         shell: pwsh
         run: |
-          $files = Get-ChildItem -Path dist-installer -Filter *.exe
+          $files = Get-ChildItem -Path dist-installer -File | Where-Object {
+            $_.Extension -in @('.exe', '.zip', '.bat', '.url')
+          } | Sort-Object Name
           if (-not $files) {
-            throw "No .exe installer was generated."
+            throw "No Windows support files were generated."
           }
           $lines = @()
+          $tableRows = @()
           foreach ($f in $files) {
             $h = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash
-            $mb = [math]::Round($f.Length / 1MB, 1)
+            $mb = if ($f.Length -ge 1MB) { "$([math]::Round($f.Length / 1MB, 1)) MB" } else { "$([math]::Max(1, [math]::Round($f.Length / 1KB, 0))) KB" }
             $lines += "$h  $($f.Name)"
-            "exe_name=$($f.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-            "exe_size=$mb" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-            "exe_sha256=$h" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-            Write-Host "$($f.Name) | $mb MB | SHA256: $h"
+            $tableRows += "| ``$($f.Name)`` | $mb | ``$($h.Substring(0, 16))...`` |"
+            Write-Host "$($f.Name) | $mb | SHA256: $h"
           }
           $lines | Set-Content -Path dist-installer/SHA256SUMS.txt -Encoding UTF8
+          $tableRows -join "`n" | Set-Content -Path dist-installer/RELEASE_TABLE.md -Encoding UTF8
 
-      - name: Upload Actions Artifact (Backup Copy)
+      - name: Upload All Windows Files Artifact (Backup Copy)
         uses: actions/upload-artifact@v4
         with:
-          name: KamatchiNalam-Windows-EXE
+          name: KamatchiNalam-All-Windows-Support-Files
           path: |
             desktop/dist-installer/*.exe
+            desktop/dist-installer/*.zip
+            desktop/dist-installer/*.bat
+            desktop/dist-installer/*.url
             desktop/dist-installer/SHA256SUMS.txt
             desktop/dist-installer/latest.yml
             desktop/dist-installer/*.blockmap
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish Direct .exe Download to GitHub Releases
+      - name: Publish All Windows Support Files to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Kamatchi Nalam Physio Care Desktop v${{ steps.ver.outputs.version }}
+          name: Kamatchi Nalam Physio Care — All Windows Support Files v${{ steps.ver.outputs.version }}
           make_latest: 'true'
           draft: false
           prerelease: false
           body: |
-            ## Direct Windows Download (No ZIP Extraction Needed!)
-            Click **`${{ steps.checksum.outputs.exe_name }}`** below (${{ steps.checksum.outputs.exe_size }} MB) to download and install directly on 64-bit Windows 10/11.
+            ## Choose the Best Option for Your Windows PC
 
-            - **SHA-256:** `${{ steps.checksum.outputs.exe_sha256 }}`
-            - If Windows SmartScreen appears on first launch, click **More info → Run anyway** once.
-            - All clinic records stay synced live with Firebase Firestore.
+            | Option | Best For | File to Use | Antivirus Warnings |
+            | --- | --- | --- | --- |
+            | **1. Install App (PWA)** ⭐ | **Every Windows PC** (32-bit & 64-bit, Win 7/8/10/11) | Open live website in Chrome/Edge → click **Install App** | **None (0%)** |
+            | **2. Zero-Installer Launchers** | Restricted PCs, no admin rights, blocked `.exe` | `KamatchiNalam-NoInstall-Launchers-${{ steps.ver.outputs.version }}.zip` (or individual `.bat` / `.url`) | **None / Minimal** |
+            | **3. Unpacked Desktop App (ZIP)** | PCs where installer `.exe` won't run | Extract `KamatchiNalam-PhysioCare-NoInstall-${{ steps.ver.outputs.version }}-x64.zip` (or `ia32` for 32-bit) and run `Kamatchi Nalam Physio Care.exe` | Unsigned warning possible |
+            | **4. 64-bit Installer** | Standard Windows 10/11 (64-bit) | `KamatchiNalam-PhysioCare-Setup-${{ steps.ver.outputs.version }}-x64.exe` | Unsigned SmartScreen prompt once |
+            | **5. 32-bit Installer** | Older Windows 7/8/10 (32-bit) | `KamatchiNalam-PhysioCare-Setup-${{ steps.ver.outputs.version }}-ia32.exe` | Unsigned SmartScreen prompt once |
+
+            > If Windows SmartScreen appears on an unsigned `.exe`, click **More info → Run anyway** once.
+            > Check `SHA256SUMS.txt` to verify file integrity. All clinic data stays synced live with Firebase Firestore.
           files: |
             desktop/dist-installer/*.exe
+            desktop/dist-installer/*.zip
+            desktop/dist-installer/*.bat
+            desktop/dist-installer/*.url
             desktop/dist-installer/SHA256SUMS.txt
             desktop/dist-installer/latest.yml
             desktop/dist-installer/*.blockmap
@@ -113,11 +139,13 @@ jobs:
         shell: pwsh
         run: |
           $releaseUrl = "https://github.com/${{ github.repository }}/releases/tag/v${{ steps.ver.outputs.version }}"
-          $directUrl = "https://github.com/${{ github.repository }}/releases/download/v${{ steps.ver.outputs.version }}/${{ steps.checksum.outputs.exe_name }}"
+          $table = Get-Content -Raw -Path desktop/dist-installer/RELEASE_TABLE.md
           @"
-          ## Windows Desktop App Ready!
-          - **Release Page:** [$releaseUrl]($releaseUrl)
-          - **Direct `.exe` Download (no ZIP!):** [${{ steps.checksum.outputs.exe_name }}]($directUrl)
-          - **File Size:** ${{ steps.checksum.outputs.exe_size }} MB
-          - **SHA-256:** ``${{ steps.checksum.outputs.exe_sha256 }}``
+          ## All Windows Support Files Ready!
+          - **Release Page (Download All Options):** [$releaseUrl]($releaseUrl)
+          - **Fastest Zero-Antivirus Option:** Open the live app in **Chrome or Edge** and click **Install App**.
+
+          | File | Size | SHA-256 (Prefix) |
+          | --- | --- | --- |
+          $table
           "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding UTF8

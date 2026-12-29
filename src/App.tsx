@@ -26,6 +26,8 @@ import { Footer } from './components/Footer';
 import { GoogleBusinessPublicCard } from './components/GoogleBusinessPublicCard';
 import { GoogleBusinessSeoSync } from './components/GoogleBusinessSeoSync';
 import { FeatureBroadcastModal } from './components/FeatureBroadcastModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { useDeviceProfile } from './hooks/useDeviceProfile';
 
 // Code-split each portal & floating assistant so every route downloads only what it needs
@@ -404,37 +406,49 @@ function ClinicApp() {
 
   if (portalMode === 'super-admin') {
     return (
-      <Suspense fallback={portalFallback('Opening Super Admin Console...')}>
-        <SuperAdminPortal
-          cms={cms}
-          onCmsUpdated={setCms}
-          onSwitchPortal={navigatePortal}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={portalFallback('Opening Super Admin Console...')}>
+          <SuperAdminPortal
+            cms={cms}
+            onCmsUpdated={setCms}
+            onSwitchPortal={navigatePortal}
+          />
+        </Suspense>
+        <PWAInstallButton variant="floating" label="Install App" />
+        <OfflineIndicator />
+      </>
     );
   }
 
   if (portalMode === 'admin') {
     return (
-      <Suspense fallback={portalFallback('Opening Admin Portal...')}>
-        <AdminPortal
-          cms={cms}
-          onCmsUpdated={setCms}
-          onSwitchPortal={navigatePortal}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={portalFallback('Opening Admin Portal...')}>
+          <AdminPortal
+            cms={cms}
+            onCmsUpdated={setCms}
+            onSwitchPortal={navigatePortal}
+          />
+        </Suspense>
+        <PWAInstallButton variant="floating" label="Install App" />
+        <OfflineIndicator />
+      </>
     );
   }
 
   if (portalMode === 'clinic') {
     return (
-      <Suspense fallback={portalFallback('Opening Clinic Desk Portal...')}>
-        <ClinicDeskPortal
-          cms={cms}
-          onCmsUpdated={setCms}
-          onSwitchPortal={navigatePortal}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={portalFallback('Opening Clinic Desk Portal...')}>
+          <ClinicDeskPortal
+            cms={cms}
+            onCmsUpdated={setCms}
+            onSwitchPortal={navigatePortal}
+          />
+        </Suspense>
+        <PWAInstallButton variant="floating" label="Install App" />
+        <OfflineIndicator />
+      </>
     );
   }
 
@@ -727,6 +741,7 @@ function ClinicApp() {
         portal="public"
         onNavigateAnchor={scrollToSection}
       />
+      <OfflineIndicator />
     </div>
   );
 }

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>About Kamatchi Nalam Physio Care Desktop</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #FAF8FF;
+    color: #170F26;
+    overflow: hidden;
+  }
+  .shell {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .hero {
+    position: relative;
+    padding: 22px 24px 18px;
+    background:
+      radial-gradient(circle at 85% 20%, rgba(167, 139, 250, 0.35) 0%, transparent 50%),
+      linear-gradient(135deg, #1B053F 0%, #3B1478 58%, #5B21B6 100%);
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .logo {
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+    background: #FFFFFF;
+    padding: 5px;
+    object-fit: contain;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+    flex-shrink: 0;
+  }
+  .hero h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .hero .tag { font-size: 12px; color: #DDD6FE; margin-top: 3px; }
+  .pill-row { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 9px; }
+  .pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+  }
+  .pill.live { background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.5); color: #D1FAE5; }
+  .pill.offline { background: rgba(239, 68, 68, 0.25); border-color: rgba(252, 165, 165, 0.5); color: #FEE2E2; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 20px 0;
+    background: #FFFFFF;
+    border-bottom: 1px solid #E5DDF5;
+  }
+  .tab {
+    padding: 9px 14px;
+    border: none;
+    background: transparent;
+    color: #4D3F68;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border-bottom: 2.5px solid transparent;
+    transition: all 0.15s ease;
+  }
+  .tab.active {
+    color: #23084E;
+    border-bottom-color: #6D28D9;
+  }
+  .tab:hover { color: #23084E; }
+
+  .body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px 14px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .card {
+    background: #FFFFFF;
+    border: 1px solid #E5DDF5;
+    border-radius: 12px;
+    padding: 11px 13px;
+  }
+  .card.full { grid-column: 1 / -1; }
+  .k {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6D28D9;
+    margin-bottom: 4px;
+  }
+  .v {
+    font-size: 12px;
+    font-weight: 600;
+    color: #170F26;
+    word-break: break-all;
+    line-height: 1.4;
+  }
+  .mono { font-family: Consolas, monospace; font-size: 11.5px; }
+
+  .feature-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .feat {
+    background: #FFFFFF;
+    border: 1px solid #E5DDF5;
+    border-radius: 11px;
+    padding: 10px 12px;
+  }
+  .feat strong { display: block; font-size: 12px; color: #23084E; margin-bottom: 2px; }
+  .feat span { font-size: 11px; color: #4D3F68; line-height: 1.35; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #FFFFFF;
+    border: 1px solid #E5DDF5;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid #F1ECFB;
+    font-size: 12px;
+  }
+  th { background: #F3EEFC; color: #23084E; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #23084E;
+    background: #F3EEFC;
+    border: 1px solid #D5C7F2;
+    border-radius: 6px;
+  }
+
+  .folder-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .link-btn {
+    border: 1px solid #D5C7F2;
+    background: #F3EEFC;
+    color: #23084E;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .link-btn:hover { background: #E9DFFA; }
+
+  .footer {
+    padding: 11px 20px;
+    background: #FFFFFF;
+    border-top: 1px solid #E5DDF5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .footer-left { display: flex; gap: 7px; flex-wrap: wrap; }
+  .btn {
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 1px solid #D5C7F2;
+    background: #FFFFFF;
+    color: #23084E;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn:hover { background: #F3EEFC; }
+  .btn.primary {
+    background: linear-gradient(90deg, #23084E, #6D28D9);
+    border-color: transparent;
+    color: #FFFFFF;
+  }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .copy-note { font-size: 11px; color: #047857; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <div class="hero">
+      <img class="logo" src="assets/icon.png" alt="Logo" />
+      <div>
+        <h1>Kamatchi Nalam Physio Care</h1>
+        <div class="tag">Official Windows Desktop Edition — Orthopedic &amp; Post-Fracture Clinic Platform</div>
+        <div class="pill-row">
+          <span class="pill" id="verPill">Version 1.3.0</span>
+          <span class="pill" id="archPill">Windows</span>
+          <span class="pill" id="statusPill">Checking connection...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="overview">Overview &amp; System</button>
+      <button class="tab" data-tab="features">Built-in Features</button>
+      <button class="tab" data-tab="shortcuts">Shortcuts</button>
+    </div>
+
+    <div class="body">
+      <div class="panel active" id="panel-overview">
+        <div class="grid">
+          <div class="card full">
+            <div class="k">About This Application</div>
+            <div class="v">
+              Designed exclusively for <strong>Kamatchi Nalam Physio Care</strong> to unify the Public Website,
+              <strong>Clinic Desk Portal</strong>, <strong>Admin Portal</strong>, and <strong>Super Admin Portal</strong>
+              into one fast, secure, reception-friendly desktop workstation with real-time Firebase Firestore sync.
+            </div>
+          </div>
+          <div class="card full">
+            <div class="k">Connected Live Server</div>
+            <div class="folder-row">
+              <div class="v mono" id="serverUrl">—</div>
+              <button class="link-btn" id="pingBtn">Test Connection</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="k">Default Startup Portal</div>
+            <div class="v mono" id="startPortal">—</div>
+          </div>
+          <div class="card">
+            <div class="k">Last Local Auto-Backup</div>
+            <div class="v" id="lastBackup">—</div>
+          </div>
+          <div class="card">
+            <div class="k">Runtime Versions</div>
+            <div class="v mono" id="runtimeInfo">—</div>
+          </div>
+          <div class="card">
+            <div class="k">Printers Detected</div>
+            <div class="v" id="printerInfo">—</div>
+          </div>
+          <div class="card full">
+            <div class="k">Local Storage Folders</div>
+            <div class="folder-row" style="margin-bottom:6px;">
+              <div class="v mono" id="exportsPath">—</div>
+              <button class="link-btn" id="openExportsBtn">Open Exports</button>
+            </div>
+            <div class="folder-row">
+              <div class="v mono" id="backupsPath">—</div>
+              <button class="link-btn" id="openBackupsBtn">Open Backups</button>
+            </div>
+          </div>
+          <div class="card full">
+            <div class="k">Copyright &amp; Publisher</div>
+            <div class="v">Copyright © 2026 Kamatchi Nalam Physio Care. All clinical records stay encrypted in transit and synced to Firebase Firestore.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-features">
+        <div class="feature-list">
+          <div class="feat"><strong>Dynamic Animated Splash</strong><span>Aurora motion, orbital logo ring &amp; live startup progress stages.</span></div>
+          <div class="feat"><strong>Print Preview Studio</strong><span>Real PDF preview with paper size, margins, orientation, scale &amp; Save PDF.</span></div>
+          <div class="feat"><strong>Quick Command Palette</strong><span>Press Ctrl+K to search &amp; jump to any portal, tool, or folder instantly.</span></div>
+          <div class="feat"><strong>Dual-Monitor Windows</strong><span>Open Clinic, Admin &amp; Super Admin simultaneously across screens.</span></div>
+          <div class="feat"><strong>Always on Top Pin</strong><span>Keep your patient queue or schedule floating above other apps.</span></div>
+          <div class="feat"><strong>Eye-Comfort Mode</strong><span>Soft warm dim overlay for late-evening clinic shifts.</span></div>
+          <div class="feat"><strong>Reception PIN Lock</strong><span>Ctrl+L lock &amp; idle auto-lock with live clock &amp; scrypt-hashed PIN.</span></div>
+          <div class="feat"><strong>Snapshot Capture (PNG)</strong><span>Save an instant screenshot of any screen to dated Exports folder.</span></div>
+          <div class="feat"><strong>Auto-Organized Exports</strong><span>Every PDF/Word/CSV saves inside Documents\KamatchiNalam-Exports\.</span></div>
+          <div class="feat"><strong>Daily Local Auto-Backup</strong><span>Automatic JSON snapshots (latest 30 kept) with zero data loss.</span></div>
+          <div class="feat"><strong>Hybrid Offline Recovery</strong><span>Auto-switches to backup URL on error &amp; shows reconnect options.</span></div>
+          <div class="feat"><strong>Smart Auto-Updater</strong><span>Checks GitHub Releases silently and updates with one click.</span></div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-shortcuts">
+        <table>
+          <thead>
+            <tr><th>Action</th><th>Shortcut</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Open Quick Command Palette</td><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td></tr>
+            <tr><td>Print Preview Studio (with Save PDF)</td><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
+            <tr><td>Global Quick Print Preview (Any App)</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></td></tr>
+            <tr><td>Switch to Clinic Desk Portal</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></td></tr>
+            <tr><td>Switch to Admin Portal</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></td></tr>
+            <tr><td>Switch to Super Admin Portal</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td></tr>
+            <tr><td>Toggle Always on Top (Pin Window)</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd></td></tr>
+            <tr><td>Lock Screen for Reception Privacy</td><td><kbd>Ctrl</kbd> + <kbd>L</kbd></td></tr>
+            <tr><td>Reload Live Portal Data</td><td><kbd>Ctrl</kbd> + <kbd>R</kbd></td></tr>
+            <tr><td>Hard Reload (Clear Cache)</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="footer-left">
+        <button class="btn primary" id="updateBtn">Check Updates</button>
+        <button class="btn" id="copyBtn">Copy Diagnostics</button>
+        <button class="btn" id="releaseBtn">All Downloads</button>
+        <span class="copy-note" id="copyNote"></span>
+      </div>
+      <button class="btn" id="closeBtn">Close</button>
+    </div>
+  </div>
+
+  <script>
+    let latestInfo = null;
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        const target = document.getElementById('panel-' + key);
+        if (target) target.classList.add('active');
+      });
+    });
+
+    function setHealth(ok, text) {
+      const el = document.getElementById('statusPill');
+      el.textContent = text;
+      el.className = ok ? 'pill live' : 'pill offline';
+    }
+
+    async function runPing() {
+      setHealth(true, 'Testing...');
+      const el = document.getElementById('statusPill');
+      el.className = 'pill';
+      const res = await window.aboutApi.pingServer();
+      if (res && res.ok) {
+        setHealth(true, 'Online · ' + res.latencyMs + ' ms');
+      } else {
+        setHealth(false, 'Offline / Unreachable');
+      }
+    }
+
+    window.aboutApi.getInfo().then((info) => {
+      latestInfo = info;
+      document.getElementById('verPill').textContent = 'Version ' + info.version;
+      document.getElementById('archPill').textContent = info.osLabel;
+      document.getElementById('serverUrl').textContent = info.serverUrl;
+      document.getElementById('startPortal').textContent = info.startPortal;
+      document.getElementById('lastBackup').textContent = info.lastBackupIso
+        ? new Date(info.lastBackupIso).toLocaleString()
+        : 'Not run yet today';
+      document.getElementById('runtimeInfo').textContent =
+        'Electron ' + info.electron + ' · Chrome ' + info.chrome + ' · Node ' + info.node;
+      document.getElementById('printerInfo').textContent =
+        info.printerCount + ' installed' + (info.defaultPrinter ? ' (' + info.defaultPrinter + ')' : ' (System Default)');
+      document.getElementById('exportsPath').textContent = info.exportsRoot;
+      document.getElementById('backupsPath').textContent = info.backupsRoot;
+      runPing();
+    });
+
+    document.getElementById('pingBtn').addEventListener('click', runPing);
+    document.getElementById('openExportsBtn').addEventListener('click', () => window.aboutApi.openExports());
+    document.getElementById('openBackupsBtn').addEventListener('click', () => window.aboutApi.openBackups());
+    document.getElementById('updateBtn').addEventListener('click', () => window.aboutApi.checkUpdates());
+    document.getElementById('releaseBtn').addEventListener('click', () => window.aboutApi.openReleases());
+    document.getElementById('closeBtn').addEventListener('click', () => window.aboutApi.close());
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      if (!latestInfo) return;
+      const summary = [
+        'Kamatchi Nalam Physio Care Desktop v' + latestInfo.version,
+        'OS: ' + latestInfo.osLabel,
+        'Runtime: Electron ' + latestInfo.electron + ' / Chrome ' + latestInfo.chrome + ' / Node ' + latestInfo.node,
+        'Server: ' + latestInfo.serverUrl,
+        'Startup Portal: ' + latestInfo.startPortal,
+        'Printers: ' + latestInfo.printerCount + ' (' + (latestInfo.defaultPrinter || 'System Default') + ')',
+        'Last Backup: ' + (latestInfo.lastBackupIso || 'Never'),
+        'Exports: ' + latestInfo.exportsRoot,
+        'Backups: ' + latestInfo.backupsRoot,
+      ].join('\n');
+      await window.aboutApi.copyDiagnostics(summary);
+      const note = document.getElementById('copyNote');
+      note.textContent = 'Copied!';
+      setTimeout(() => (note.textContent = ''), 1800);
+    });
+  </script>
+</body>
+</html>

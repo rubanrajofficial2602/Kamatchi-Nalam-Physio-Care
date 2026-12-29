@@ -1,37 +1,39 @@
-# How to Build, Verify & Install Your Windows `.exe` Safely (v1.1.1)
+# Windows Installation Guide — All Support Files (v1.3.0)
 
-Everything is configured inside `desktop/` to minimize antivirus false positives.
+If a `.exe` installer does not install or gets blocked on your Windows PC, you now have **4 working Windows options** — from **zero-antivirus browser install** to **32-bit & 64-bit desktop packages**.
 
-## Why Antivirus Warnings Happen (Important Honesty Note)
-- Your app code itself contains **no malware or scripts** — it only connects to your clinic website and Firebase Firestore.
-- Windows Defender and third-party antivirus software (Avast, McAfee, Quick Heal, Norton, etc.) sometimes warn on **brand-new unsigned `.exe` files** because they don't yet have a paid **Code Signing Certificate** or download reputation.
-- In **v1.1.1**, we made 3 key fixes to dramatically reduce false positives:
-  1. **Removed the `portable` self-extracting `.exe`** (the #1 cause of antivirus false positives).
-  2. Switched to a **standard non-elevated Windows installer** (`asInvoker`, `allowElevation: false`, `compression: "normal"`) with full publisher metadata.
-  3. Generated **`SHA256SUMS.txt`** on every build so you can verify file integrity, plus built-in support for a real **Code Signing Certificate** (`WIN_CSC_LINK` & `WIN_CSC_KEY_PASSWORD` GitHub Secrets) whenever you purchase one.
+## Option 1: Install App Directly in Chrome / Edge (Recommended — Zero Antivirus Warnings)
+Works on **every Windows PC (32-bit & 64-bit, Windows 7/8/10/11)** with **no installer, no admin rights, and zero antivirus/SmartScreen warnings**.
+1. Open the published app URL in **Google Chrome** or **Microsoft Edge**.
+2. Click the **Install App** button in the top bar (or bottom-left inside Clinic / Admin / Super Admin portals), **or** click the Install icon in the browser address bar.
+3. You get a **Desktop shortcut, taskbar icon, standalone window, and offline cache** with live Firebase sync.
 
-## Step 1: Push & Download v1.1.1
-1. Click the **GitHub** button in AI Studio and push to `rubanrajofficial2602/Kamatchi-Nalam-Physio-Care`.
-2. Open **Actions → Build Windows Desktop Installer (.exe)** on GitHub and wait for the green checkmark ✅.
-3. Download **`KamatchiNalam-Windows-EXE`** under **Artifacts** and unzip it.
-4. Run **`KamatchiNalam-PhysioCare-Setup-1.1.1.exe`**.
+## Option 2: Zero-Installer Windows Launchers (`.bat` & `.url`)
+Best for strict clinic/office PCs where `.exe` installers are blocked.
+1. Go to **[GitHub Releases (Latest)](https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest)**.
+2. Download **`KamatchiNalam-NoInstall-Launchers-1.3.0.zip`** (or any individual `.bat`/`.url` file).
+3. Double-click:
+   - `KamatchiNalam-Clinic-Launcher.bat` (Clinic Desk window)
+   - `KamatchiNalam-Admin-Launcher.bat` (Admin window)
+   - `KamatchiNalam-SuperAdmin-Launcher.bat` (Super Admin window)
+   - `KamatchiNalam-Create-Desktop-Shortcuts.bat` (adds all 4 shortcuts to your Desktop!)
 
-## Step 2: If Windows Defender / SmartScreen Still Prompts
-- **SmartScreen ("Windows protected your PC"):** Click **More info → Run anyway** once.
-- **If Windows Defender quarantined the file:**
-  1. Submit it as a **free false-positive review** to Microsoft Security Intelligence:
-     `https://www.microsoft.com/en-us/wdsi/filesubmission`
-     (Choose *Software developer*, upload `KamatchiNalam-PhysioCare-Setup-1.1.1.exe` — Microsoft typically clears false positives within 24–48 hours.)
-  2. **Temporary trusted option on your own clinic PC:** Open *Windows Security → Virus & threat protection → Protection history*, review the exact file `KamatchiNalam-PhysioCare-Setup-1.1.1.exe`, and click **Restore / Allow** (only if you downloaded it directly from your own GitHub Actions run!).
+## Option 3: Unpacked Desktop App (`.zip` — No Installer)
+Best if the installer wizard won't open on your PC.
+1. Download from **[GitHub Releases](https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest)**:
+   - **64-bit Windows 10/11:** `KamatchiNalam-PhysioCare-NoInstall-1.3.0-x64.zip`
+   - **32-bit Windows 7/8/10:** `KamatchiNalam-PhysioCare-NoInstall-1.3.0-ia32.zip`
+2. Right-click the `.zip` → **Extract All...** (do **not** run inside the zip preview).
+3. Open the extracted folder and run **`Kamatchi Nalam Physio Care.exe`**.
 
-## Best Zero-Warning Alternative (Free, Instant!)
-Open **`https://kamatchinalamphysiocare.com`** in **Chrome or Edge on Windows** and click **Install App** in the address bar.
-You get a **Desktop shortcut, taskbar icon, and standalone app window** with **zero antivirus or SmartScreen warnings ever** because it runs inside Microsoft Edge / Google Chrome's signed executable.
+## Option 4: Standard Windows Setup Installer (`.exe`)
+1. Download from **[GitHub Releases](https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest)**:
+   - **64-bit Windows 10/11:** `KamatchiNalam-PhysioCare-Setup-1.3.0-x64.exe`
+   - **32-bit Windows 7/8/10:** `KamatchiNalam-PhysioCare-Setup-1.3.0-ia32.exe`
+2. Run the file. If SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway** once.
 
-## Optional: Permanent Verified Publisher Signing (No Warnings on Any PC)
-If you want every patient/staff PC to show your verified clinic name with zero SmartScreen prompts:
-1. Purchase an **OV/EV Windows Code Signing Certificate** (e.g. DigiCert, Sectigo, SSL.com, or Azure Trusted Signing).
-2. Add two secrets in GitHub → *Settings → Secrets and variables → Actions*:
-   - `WIN_CSC_LINK` (base64 `.pfx` certificate)
-   - `WIN_CSC_KEY_PASSWORD` (certificate password)
-3. Re-run the workflow — GitHub Actions automatically signs the `.exe` installer!
+## Why Antivirus Sometimes Warns on Unsigned `.exe` Files
+- Your application contains no malware — it connects only to your clinic web app and Firebase.
+- Brand-new **unsigned** `.exe` files can trigger Windows SmartScreen or third-party antivirus prompts until signed with a paid **Code Signing Certificate**.
+- **Permanent solutions:** Use **Option 1 (Install App / PWA)** or **Option 2 (`.bat` launchers)** for zero warnings, or add `WIN_CSC_LINK` & `WIN_CSC_KEY_PASSWORD` secrets in GitHub Actions once you purchase an Authenticode certificate.
+- Every release includes **`SHA256SUMS.txt`** so you can verify file integrity.

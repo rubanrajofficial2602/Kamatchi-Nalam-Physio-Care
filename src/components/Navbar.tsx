@@ -5,6 +5,7 @@ import { CLINIC_IMAGES, Language } from '../data/clinicData';
 import { ClinicCmsConfig } from '../data/defaultCmsConfig';
 import { UITranslations } from '../data/translations';
 import { useFirebase } from '../contexts/FirebaseContext';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   lang: Language;
@@ -207,6 +208,8 @@ export function Navbar({
             </button>
           )}
 
+          <PWAInstallButton variant="navbar" label="Install App" />
+
           {cms.features.enableOnlineBooking && (
             <motion.button
               type="button"
@@ -333,6 +336,8 @@ export function Navbar({
                 );
               })}
             </div>
+
+            <PWAInstallButton variant="inline" label="Install Desktop / Mobile App" />
 
             {cms.features.enableOnlineBooking && (
               <button

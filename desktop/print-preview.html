@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Print Preview — Kamatchi Nalam Physio Care</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #1B0A38;
+    color: #170F26;
+  }
+  .layout {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 310px 1fr;
+  }
+  .sidebar {
+    background: #FFFFFF;
+    border-right: 1px solid #DDD6FE;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    z-index: 2;
+  }
+  .head {
+    padding: 16px 18px;
+    background: linear-gradient(135deg, #23084E 0%, #5B21B6 100%);
+    color: #FFFFFF;
+  }
+  .head h1 { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+  .head p { font-size: 11px; color: #DDD6FE; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .controls {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .field label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: #23084E;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  select, input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1.5px solid #D5C7F2;
+    font-size: 12.5px;
+    color: #170F26;
+    background: #FAF8FF;
+    outline: none;
+  }
+  select:focus, input[type="number"]:focus {
+    border-color: #6D28D9;
+    background: #FFFFFF;
+  }
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .seg button {
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1.5px solid #D5C7F2;
+    background: #FAF8FF;
+    color: #4D3F68;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .seg button.active {
+    background: #23084E;
+    border-color: #23084E;
+    color: #FFFFFF;
+  }
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: #5B21B6;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #23084E;
+    cursor: pointer;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid #E5DDF5;
+    background: #FAF8FF;
+  }
+  .check input { width: 15px; height: 15px; accent-color: #5B21B6; }
+
+  .toast {
+    display: none;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #065F46;
+    line-height: 1.35;
+  }
+  .toast.err {
+    background: #FEF2F2;
+    border-color: #FECACA;
+    color: #991B1B;
+  }
+
+  .actions {
+    padding: 12px 18px 15px;
+    border-top: 1px solid #E5DDF5;
+    background: #FAF8FF;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .btn {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid #D5C7F2;
+    background: #FFFFFF;
+    color: #23084E;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { background: #F3EEFC; }
+  .btn.primary {
+    background: linear-gradient(90deg, #23084E 0%, #6D28D9 100%);
+    border-color: transparent;
+    color: #FFFFFF;
+    box-shadow: 0 8px 18px rgba(91, 33, 182, 0.25);
+  }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+  .viewer {
+    position: relative;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(124, 58, 237, 0.25) 0%, transparent 45%),
+      #25183E;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+  .viewer-bar {
+    height: 40px;
+    background: rgba(17, 7, 36, 0.8);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #EDE9FE;
+    font-size: 11.5px;
+  }
+  .refresh-btn {
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.1);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .refresh-btn:hover { background: rgba(255, 255, 255, 0.2); }
+  iframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: #3B2F52;
+  }
+  .overlay {
+    position: absolute;
+    inset: 40px 0 0 0;
+    background: rgba(23, 10, 46, 0.88);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    gap: 12px;
+    z-index: 4;
+  }
+  .overlay.hidden { display: none; }
+  .spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid rgba(255, 255, 255, 0.2);
+    border-top-color: #C4B5FD;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="head">
+        <h1>Print Preview Studio</h1>
+        <p id="docTitle">Preparing document preview...</p>
+      </div>
+
+      <div class="controls">
+        <div class="field">
+          <label for="printer">Printer</label>
+          <select id="printer"></select>
+        </div>
+
+        <div class="field">
+          <label>Orientation</label>
+          <div class="seg">
+            <button type="button" id="oriPortrait" class="active">Portrait</button>
+            <button type="button" id="oriLandscape">Landscape</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="pageSize">Paper Size</label>
+          <select id="pageSize">
+            <option value="A4" selected>A4 (210 × 297 mm)</option>
+            <option value="Letter">Letter (8.5 × 11 in)</option>
+            <option value="Legal">Legal (8.5 × 14 in)</option>
+            <option value="A5">A5 (148 × 210 mm)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="margins">Margins</label>
+          <select id="margins">
+            <option value="default" selected>Default</option>
+            <option value="printableArea">Minimum (Fit More)</option>
+            <option value="none">None (Full Sheet)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="scale"><span>Scale</span><span id="scaleVal">100%</span></label>
+          <div class="range-row">
+            <input type="range" id="scale" min="60" max="140" step="5" value="100" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="copies">Copies</label>
+          <input type="number" id="copies" min="1" max="50" value="1" />
+        </div>
+
+        <label class="check">
+          <input type="checkbox" id="bgGraphics" checked />
+          <span>Print Background Colors &amp; Graphics</span>
+        </label>
+
+        <div id="toast" class="toast"></div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="printBtn" class="btn primary">Print Now</button>
+        <div class="row2">
+          <button type="button" id="savePdfBtn" class="btn">Save as PDF</button>
+          <button type="button" id="closeBtn" class="btn">Close</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="viewer">
+      <div class="viewer-bar">
+        <span id="previewMeta">Live PDF Preview</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="refresh-btn" id="refreshPrintersBtn">Refresh Printers</button>
+          <button type="button" class="refresh-btn" id="refreshPreviewBtn">Rebuild Preview</button>
+        </div>
+      </div>
+      <iframe id="pdfFrame" title="Print Preview"></iframe>
+      <div class="overlay" id="overlay">
+        <div class="spinner"></div>
+        <div style="font-size:12.5px;color:#EDE9FE;" id="overlayText">Rendering high-resolution preview...</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let landscape = false;
+    let currentBlobUrl = null;
+    let debounceTimer = null;
+
+    const printerSel = document.getElementById('printer');
+    const pageSizeSel = document.getElementById('pageSize');
+    const marginsSel = document.getElementById('margins');
+    const scaleInput = document.getElementById('scale');
+    const scaleVal = document.getElementById('scaleVal');
+    const copiesInput = document.getElementById('copies');
+    const bgCheck = document.getElementById('bgGraphics');
+    const oriPortrait = document.getElementById('oriPortrait');
+    const oriLandscape = document.getElementById('oriLandscape');
+    const pdfFrame = document.getElementById('pdfFrame');
+    const overlay = document.getElementById('overlay');
+    const overlayText = document.getElementById('overlayText');
+    const previewMeta = document.getElementById('previewMeta');
+    const docTitle = document.getElementById('docTitle');
+    const toast = document.getElementById('toast');
+    const printBtn = document.getElementById('printBtn');
+    const savePdfBtn = document.getElementById('savePdfBtn');
+
+    function showToast(text, isErr) {
+      toast.textContent = text;
+      toast.className = isErr ? 'toast err' : 'toast';
+      toast.style.display = 'block';
+    }
+
+    function getOptions() {
+      return {
+        deviceName: printerSel.value || '',
+        landscape,
+        pageSize: pageSizeSel.value,
+        marginsType: marginsSel.value,
+        scaleFactor: Number(scaleInput.value) || 100,
+        copies: Math.max(1, Math.min(50, Number(copiesInput.value) || 1)),
+        printBackground: bgCheck.checked,
+      };
+    }
+
+    function populatePrinters(printers, defaultPrinter) {
+      printerSel.innerHTML = '';
+      const def = document.createElement('option');
+      def.value = '';
+      def.textContent = 'System Default Printer';
+      printerSel.appendChild(def);
+      (printers || []).forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = p.name;
+        opt.textContent = p.displayName || p.name;
+        if (defaultPrinter && p.name === defaultPrinter) opt.selected = true;
+        printerSel.appendChild(opt);
+      });
+    }
+
+    async function rebuildPreview() {
+      overlayText.textContent = 'Rendering high-resolution preview...';
+      overlay.classList.remove('hidden');
+      try {
+        const res = await window.printPreviewApi.renderPdf(getOptions());
+        if (!res || !res.ok || !res.base64) {
+          throw new Error((res && res.error) || 'Could not generate preview.');
+        }
+        const raw = atob(res.base64);
+        const bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = URL.createObjectURL(blob);
+        pdfFrame.src = currentBlobUrl + '#toolbar=1&view=FitH';
+        const kb = Math.max(1, Math.round(bytes.length / 1024));
+        previewMeta.textContent =
+          pageSizeSel.value + ' · ' + (landscape ? 'Landscape' : 'Portrait') + ' · ' + scaleInput.value + '% · ' + kb + ' KB';
+      } catch (err) {
+        showToast(err.message || 'Failed to render preview.', true);
+      } finally {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function scheduleRebuild() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(rebuildPreview, 260);
+    }
+
+    oriPortrait.addEventListener('click', () => {
+      landscape = false;
+      oriPortrait.classList.add('active');
+      oriLandscape.classList.remove('active');
+      scheduleRebuild();
+    });
+    oriLandscape.addEventListener('click', () => {
+      landscape = true;
+      oriLandscape.classList.add('active');
+      oriPortrait.classList.remove('active');
+      scheduleRebuild();
+    });
+    pageSizeSel.addEventListener('change', scheduleRebuild);
+    marginsSel.addEventListener('change', scheduleRebuild);
+    bgCheck.addEventListener('change', scheduleRebuild);
+    scaleInput.addEventListener('input', () => {
+      scaleVal.textContent = scaleInput.value + '%';
+      scheduleRebuild();
+    });
+
+    document.getElementById('refreshPreviewBtn').addEventListener('click', rebuildPreview);
+    document.getElementById('refreshPrintersBtn').addEventListener('click', async () => {
+      const data = await window.printPreviewApi.refreshPrinters();
+      populatePrinters(data.printers, data.defaultPrinter);
+      showToast('Printers list updated.', false);
+    });
+
+    printBtn.addEventListener('click', async () => {
+      printBtn.disabled = true;
+      const res = await window.printPreviewApi.printNow(getOptions());
+      printBtn.disabled = false;
+      if (res && res.ok) {
+        showToast('Sent to printer successfully!', false);
+      } else if (res && res.error && res.error !== 'cancelled') {
+        showToast('Print error: ' + res.error, true);
+      }
+    });
+
+    savePdfBtn.addEventListener('click', async () => {
+      savePdfBtn.disabled = true;
+      const res = await window.printPreviewApi.savePdf(getOptions());
+      savePdfBtn.disabled = false;
+      if (res && res.ok) {
+        showToast('Saved PDF: ' + res.fileName, false);
+      } else if (res && res.error) {
+        showToast('Save PDF failed: ' + res.error, true);
+      }
+    });
+
+    document.getElementById('closeBtn').addEventListener('click', () => {
+      window.printPreviewApi.close();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') window.printPreviewApi.close();
+    });
+
+    window.printPreviewApi.getInitData().then((data) => {
+      docTitle.textContent = data.title || 'Active Clinic Sheet';
+      populatePrinters(data.printers, data.defaultPrinter);
+      rebuildPreview();
+    });
+  </script>
+</body>
+</html>

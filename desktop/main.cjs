@@ -11,6 +11,7 @@ const {
   ipcMain,
   session,
   nativeImage,
+  clipboard,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -25,7 +26,7 @@ try {
   autoUpdater = null;
 }
 
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.3.0';
 const DEFAULT_SERVER_URL = 'https://ais-pre-zugmn6eryfxvk7lig4ccmf-625694377939.asia-east1.run.app';
 const CUSTOM_DOMAIN_URL = 'https://kamatchinalamphysiocare.com';
 const FALLBACK_SERVER_URL =
@@ -49,12 +50,17 @@ let mainWindow = null;
 let splashWindow = null;
 let lockWindow = null;
 let pinDialogWindow = null;
+let printPreviewWindow = null;
+let printSourceWindow = null;
+let aboutWindow = null;
+let paletteWindow = null;
 let tray = null;
 let isQuitting = false;
 let trayHintShown = false;
 let cachedPrinters = [];
 let idleTimer = null;
 let lastDailyBackupDate = '';
+let eyeComfortCssKey = null;
 
 function logError(label, err) {
   try {
@@ -125,6 +131,9 @@ function defaultConfig() {
     pinHash: '',
     lastBackupIso: '',
     lastBackupDate: '',
+    alwaysOnTop: false,
+    eyeComfortMode: false,
+    zoomFactor: 1.0,
   };
 }
 
@@ -134,6 +143,7 @@ function readConfig() {
     const file = CONFIG_FILE();
     if (fs.existsSync(file)) {
       const p = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const rawZoom = Number(p.zoomFactor);
       return {
         ...base,
         serverUrl: normalizeUrl(p.serverUrl || base.serverUrl),
@@ -147,6 +157,9 @@ function readConfig() {
         pinHash: typeof p.pinHash === 'string' ? p.pinHash : '',
         lastBackupIso: typeof p.lastBackupIso === 'string' ? p.lastBackupIso : '',
         lastBackupDate: typeof p.lastBackupDate === 'string' ? p.lastBackupDate : '',
+        alwaysOnTop: Boolean(p.alwaysOnTop),
+        eyeComfortMode: Boolean(p.eyeComfortMode),
+        zoomFactor: Number.isFinite(rawZoom) ? Math.max(0.6, Math.min(1.8, rawZoom)) : 1.0,
       };
     }
   } catch {
@@ -314,22 +327,211 @@ async function refreshPrinters() {
   }
 }
 
-function printWindow(targetWin) {
+function printWindow(targetWin, customOpts) {
   const win = targetWin || mainWindow;
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed()) return Promise.resolve({ ok: false, error: 'Window unavailable' });
   const cfg = readConfig();
   const opts = {
-    printBackground: true,
-    silent: Boolean(cfg.silentPrint && cfg.defaultPrinter),
+    printBackground: customOpts && typeof customOpts.printBackground === 'boolean' ? customOpts.printBackground : true,
+    silent: customOpts ? Boolean(customOpts.silent) : Boolean(cfg.silentPrint && cfg.defaultPrinter),
   };
-  if (cfg.defaultPrinter) {
+  if (customOpts && customOpts.deviceName) {
+    opts.deviceName = customOpts.deviceName;
+  } else if (cfg.defaultPrinter) {
     opts.deviceName = cfg.defaultPrinter;
   }
-  win.webContents.print(opts, (success, failureReason) => {
-    if (!success && failureReason && failureReason !== 'cancelled') {
-      showNotification('Print Warning', `Could not print: ${failureReason}`);
-    }
+  if (customOpts && typeof customOpts.landscape === 'boolean') {
+    opts.landscape = customOpts.landscape;
+  }
+  if (customOpts && customOpts.copies) {
+    opts.copies = Math.max(1, Math.min(50, Number(customOpts.copies) || 1));
+  }
+  if (customOpts && customOpts.scaleFactor) {
+    opts.scaleFactor = Math.max(60, Math.min(140, Number(customOpts.scaleFactor) || 100));
+  }
+  if (customOpts && customOpts.pageSize) {
+    opts.pageSize = customOpts.pageSize;
+  }
+  return new Promise((resolve) => {
+    win.webContents.print(opts, (success, failureReason) => {
+      if (!success && failureReason && failureReason !== 'cancelled') {
+        showNotification('Print Warning', `Could not print: ${failureReason}`);
+        resolve({ ok: false, error: failureReason });
+      } else if (!success) {
+        resolve({ ok: false, error: 'cancelled' });
+      } else {
+        resolve({ ok: true });
+      }
+    });
   });
+}
+
+function buildPrintToPdfOptions(options) {
+  const allowedSizes = ['A4', 'Letter', 'Legal', 'A5'];
+  const pageSize = allowedSizes.includes(options && options.pageSize) ? options.pageSize : 'A4';
+  const allowedMargins = ['default', 'none', 'printableArea'];
+  const marginType = allowedMargins.includes(options && options.marginsType)
+    ? options.marginsType
+    : 'default';
+  const scalePct = Math.max(60, Math.min(140, Number(options && options.scaleFactor) || 100));
+  return {
+    printBackground: options && typeof options.printBackground === 'boolean' ? options.printBackground : true,
+    landscape: Boolean(options && options.landscape),
+    pageSize,
+    scale: scalePct / 100,
+    margins: { marginType },
+    preferCSSPageSize: false,
+  };
+}
+
+function openPrintPreview(targetWin) {
+  const source =
+    targetWin && !targetWin.isDestroyed() && targetWin !== printPreviewWindow
+      ? targetWin
+      : mainWindow;
+  if (!source || source.isDestroyed()) return;
+  printSourceWindow = source;
+
+  if (printPreviewWindow && !printPreviewWindow.isDestroyed()) {
+    printPreviewWindow.focus();
+    printPreviewWindow.webContents.reload();
+    return;
+  }
+
+  printPreviewWindow = new BrowserWindow({
+    width: 1120,
+    height: 760,
+    minWidth: 860,
+    minHeight: 580,
+    parent: source,
+    autoHideMenuBar: true,
+    title: 'Print Preview — Kamatchi Nalam Physio Care',
+    icon: fs.existsSync(ICON_PNG) ? ICON_PNG : undefined,
+    backgroundColor: '#1B0A38',
+    webPreferences: {
+      preload: path.join(__dirname, 'print-preview-preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  printPreviewWindow.loadFile(path.join(__dirname, 'print-preview.html'));
+  printPreviewWindow.on('closed', () => {
+    printPreviewWindow = null;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Stylish About, Command Palette, Snapshot, Always-on-Top & Eye-Comfort Mode
+// ---------------------------------------------------------------------------
+function openAboutWindow() {
+  if (aboutWindow && !aboutWindow.isDestroyed()) {
+    aboutWindow.focus();
+    return;
+  }
+  aboutWindow = new BrowserWindow({
+    width: 680,
+    height: 600,
+    resizable: false,
+    autoHideMenuBar: true,
+    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+    title: 'About Kamatchi Nalam Physio Care',
+    icon: fs.existsSync(ICON_PNG) ? ICON_PNG : undefined,
+    backgroundColor: '#FAF8FF',
+    webPreferences: {
+      preload: path.join(__dirname, 'about-preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  aboutWindow.loadFile(path.join(__dirname, 'about.html'));
+  aboutWindow.on('closed', () => {
+    aboutWindow = null;
+  });
+}
+
+function openCommandPalette() {
+  if (paletteWindow && !paletteWindow.isDestroyed()) {
+    paletteWindow.close();
+    return;
+  }
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  paletteWindow = new BrowserWindow({
+    width: 580,
+    height: 440,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    parent,
+    center: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'palette-preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  paletteWindow.loadFile(path.join(__dirname, 'command-palette.html'));
+  paletteWindow.on('blur', () => {
+    if (paletteWindow && !paletteWindow.isDestroyed()) paletteWindow.close();
+  });
+  paletteWindow.on('closed', () => {
+    paletteWindow = null;
+  });
+}
+
+async function captureWindowSnapshot(targetWin) {
+  const win = targetWin && !targetWin.isDestroyed() ? targetWin : mainWindow;
+  if (!win || win.isDestroyed()) return { ok: false, error: 'Window unavailable.' };
+  try {
+    const img = await win.webContents.capturePage();
+    const targetDir = ensureDir(path.join(EXPORTS_ROOT(), todayStamp()));
+    const dest = getUniqueFilePath(targetDir, `kn-snapshot-${dateTimeFileStamp()}.png`);
+    fs.writeFileSync(dest, img.toPNG());
+    showNotification('Snapshot Saved', `Saved ${path.basename(dest)} to Exports folder.`);
+    return { ok: true, filePath: dest, fileName: path.basename(dest) };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'Snapshot failed.' };
+  }
+}
+
+function applyAlwaysOnTop(enabled) {
+  const flag = Boolean(enabled);
+  saveConfig({ alwaysOnTop: flag });
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setAlwaysOnTop(flag);
+  }
+  buildAppMenu();
+  showNotification(
+    flag ? 'Window Pinned on Top' : 'Window Unpinned',
+    flag ? 'Kamatchi Nalam stays visible above other windows.' : 'Normal window stacking restored.'
+  );
+  return flag;
+}
+
+async function applyEyeComfortMode(enabled) {
+  const flag = Boolean(enabled);
+  saveConfig({ eyeComfortMode: flag });
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      if (eyeComfortCssKey) {
+        await mainWindow.webContents.removeInsertedCSS(eyeComfortCssKey).catch(() => undefined);
+        eyeComfortCssKey = null;
+      }
+      if (flag) {
+        eyeComfortCssKey = await mainWindow.webContents.insertCSS(
+          'html::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; background: rgba(255, 196, 120, 0.12); mix-blend-mode: multiply; } @media print { html::after { display: none !important; } }'
+        );
+      }
+    } catch {
+      // Ignore CSS injection errors
+    }
+  }
+  buildAppMenu();
+  return flag;
 }
 
 // ---------------------------------------------------------------------------
@@ -914,9 +1116,24 @@ function buildAppMenu() {
       label: 'Actions',
       submenu: [
         {
-          label: 'Print Current Sheet',
+          label: 'Quick Command Palette...',
+          accelerator: 'CmdOrCtrl+K',
+          click: () => openCommandPalette(),
+        },
+        {
+          label: 'Print Preview Studio...',
           accelerator: 'CmdOrCtrl+P',
+          click: () => openPrintPreview(BrowserWindow.getFocusedWindow() || mainWindow),
+        },
+        {
+          label: 'Quick Print (Skip Preview)',
           click: () => printWindow(BrowserWindow.getFocusedWindow() || mainWindow),
+        },
+        {
+          label: 'Capture Snapshot (PNG)',
+          click: () => {
+            captureWindowSnapshot(BrowserWindow.getFocusedWindow() || mainWindow).catch(() => undefined);
+          },
         },
         {
           label: 'Printer Settings',
@@ -1027,6 +1244,22 @@ function buildAppMenu() {
     {
       label: 'View',
       submenu: [
+        {
+          label: 'Always on Top (Pin Window)',
+          type: 'checkbox',
+          accelerator: 'CmdOrCtrl+Shift+T',
+          checked: cfg.alwaysOnTop,
+          click: (item) => applyAlwaysOnTop(item.checked),
+        },
+        {
+          label: 'Eye-Comfort Reading Mode',
+          type: 'checkbox',
+          checked: cfg.eyeComfortMode,
+          click: (item) => {
+            applyEyeComfortMode(item.checked).catch(() => undefined);
+          },
+        },
+        { type: 'separator' },
         { role: 'zoomIn' },
         { role: 'zoomOut' },
         { role: 'resetZoom' },
@@ -1060,22 +1293,7 @@ function buildAppMenu() {
         { type: 'separator' },
         {
           label: 'About Kamatchi Nalam Desktop',
-          click: () => {
-            const current = readConfig();
-            dialog.showMessageBox(mainWindow, {
-              type: 'info',
-              title: 'About Kamatchi Nalam Physio Care',
-              message: `Kamatchi Nalam Physio Care — Desktop Edition v${APP_VERSION}`,
-              detail: [
-                `Connected Server: ${current.serverUrl}`,
-                `Startup Portal: ${current.startPortal}`,
-                `Exports Folder: ${EXPORTS_ROOT()}`,
-                `Backups Folder: ${BACKUPS_ROOT()}`,
-                '',
-                'Includes System Tray, Dual-Monitor Windows, Smart Printing, Auto-Backup, Reception PIN Lock, Hybrid Offline Recovery & Auto-Updater.',
-              ].join('\n'),
-            });
-          },
+          click: () => openAboutWindow(),
         },
       ],
     },
@@ -1106,11 +1324,14 @@ function createTray() {
         click: () => openSecondaryWindow('/clinic'),
       },
       { type: 'separator' },
-      { label: 'Print Current Sheet', click: () => printWindow(mainWindow) },
+      { label: 'Command Palette (Ctrl+K)', click: () => { focusMainWindow(); openCommandPalette(); } },
+      { label: 'Print Preview Studio...', click: () => { focusMainWindow(); openPrintPreview(mainWindow); } },
+      { label: 'Capture Snapshot (PNG)', click: () => captureWindowSnapshot(mainWindow).catch(() => undefined) },
       { label: 'Backup Local Data Now', click: () => performLocalBackup(true).catch(() => undefined) },
       { label: 'Open Exports Folder', click: () => shell.openPath(ensureDir(EXPORTS_ROOT())) },
       { label: 'Lock Screen', click: () => openLockScreen() },
       { label: 'Check for Updates', click: () => manualCheckForUpdates().catch(() => undefined) },
+      { label: 'About This Application', click: () => { focusMainWindow(); openAboutWindow(); } },
       { type: 'separator' },
       {
         label: 'Quit Completely',
@@ -1153,7 +1374,14 @@ function registerGlobalShortcuts() {
   try {
     globalShortcut.register('CommandOrControl+Shift+P', () => {
       focusMainWindow();
-      printWindow(mainWindow);
+      openPrintPreview(mainWindow);
+    });
+  } catch {
+    // Ignore shortcut conflicts
+  }
+  try {
+    globalShortcut.register('CommandOrControl+Shift+T', () => {
+      applyAlwaysOnTop(!readConfig().alwaysOnTop);
     });
   } catch {
     // Ignore shortcut conflicts
@@ -1161,27 +1389,45 @@ function registerGlobalShortcuts() {
 }
 
 // ---------------------------------------------------------------------------
-// Splash & Main Window Creation
+// Dynamic Animated Splash & Main Window Creation
 // ---------------------------------------------------------------------------
+function sendSplashStatus(progress, message) {
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    try {
+      splashWindow.webContents.send('splash:status', {
+        progress,
+        message,
+        version: APP_VERSION,
+      });
+    } catch {
+      // Ignore if splash closed
+    }
+  }
+}
+
 function createSplashWindow() {
   splashWindow = new BrowserWindow({
-    width: 440,
-    height: 290,
+    width: 500,
+    height: 340,
     frame: false,
     resizable: false,
     transparent: false,
     alwaysOnTop: true,
-    backgroundColor: '#23084E',
+    backgroundColor: '#160433',
     center: true,
     show: true,
     icon: fs.existsSync(ICON_PNG) ? ICON_PNG : undefined,
     webPreferences: {
+      preload: path.join(__dirname, 'splash-preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
     },
   });
   splashWindow.loadFile(path.join(__dirname, 'splash.html'));
+  splashWindow.webContents.once('did-finish-load', () => {
+    sendSplashStatus(22, 'Initializing secure clinic workspace...');
+  });
   splashWindow.on('closed', () => {
     splashWindow = null;
   });
@@ -1239,8 +1485,12 @@ function createMainWindow(initialPortal) {
   });
 
   const reveal = () => {
+    sendSplashStatus(100, 'Workspace ready!');
     closeSplash();
     if (mainWindow && !mainWindow.isDestroyed()) {
+      if (readConfig().alwaysOnTop) {
+        mainWindow.setAlwaysOnTop(true);
+      }
       if (!mainWindow.isVisible()) {
         mainWindow.maximize();
         mainWindow.show();
@@ -1249,15 +1499,32 @@ function createMainWindow(initialPortal) {
     }
   };
 
+  mainWindow.once('ready-to-show', () => sendSplashStatus(78, 'Rendering Clinic Desk interface...'));
   mainWindow.once('ready-to-show', reveal);
   mainWindow.webContents.once('did-finish-load', reveal);
   mainWindow.webContents.once('did-fail-load', reveal);
   // Safety fallback so splash screen never stays stuck forever
-  setTimeout(reveal, 3500);
+  setTimeout(reveal, 4200);
 
   mainWindow.webContents.on('did-finish-load', () => {
+    const activeCfg = readConfig();
+    if (activeCfg.zoomFactor && activeCfg.zoomFactor !== 1.0) {
+      mainWindow.webContents.setZoomFactor(activeCfg.zoomFactor);
+    }
+    if (activeCfg.eyeComfortMode) {
+      applyEyeComfortMode(true).catch(() => undefined);
+    }
     refreshPrinters().catch(() => undefined);
     setTimeout(maybeRunDailyAutoBackup, 4000);
+  });
+
+  mainWindow.webContents.on('zoom-changed', () => {
+    try {
+      const zf = mainWindow.webContents.getZoomFactor();
+      saveConfig({ zoomFactor: zf });
+    } catch {
+      // Ignore
+    }
   });
 
   mainWindow.on('close', (event) => {
@@ -1288,6 +1555,9 @@ function createMainWindow(initialPortal) {
 // IPC Handlers
 // ---------------------------------------------------------------------------
 ipcMain.on('desktop:print', () => printWindow(BrowserWindow.getFocusedWindow() || mainWindow));
+ipcMain.on('desktop:print-preview', () => openPrintPreview(BrowserWindow.getFocusedWindow() || mainWindow));
+ipcMain.on('desktop:open-palette', () => openCommandPalette());
+ipcMain.on('desktop:open-about', () => openAboutWindow());
 ipcMain.on('desktop:open-portal', (_e, portalPath) => loadPortal(portalPath));
 ipcMain.on('desktop:open-new-window', (_e, portalPath) => openSecondaryWindow(portalPath));
 ipcMain.on('desktop:retry', () => loadPortal(readConfig().startPortal));
@@ -1308,9 +1578,145 @@ ipcMain.handle('desktop:set-server-url', (_e, url) => {
   return publicConfig();
 });
 ipcMain.handle('desktop:backup-now', () => performLocalBackup(true));
+ipcMain.handle('desktop:capture-snapshot', () => captureWindowSnapshot(mainWindow));
+ipcMain.handle('desktop:toggle-pin', () => applyAlwaysOnTop(!readConfig().alwaysOnTop));
+ipcMain.handle('desktop:toggle-comfort', () => applyEyeComfortMode(!readConfig().eyeComfortMode));
 ipcMain.handle('desktop:connection-check', async () => {
   const cfg = readConfig();
   return { serverUrl: cfg.serverUrl, ...(await pingUrl(cfg.serverUrl)) };
+});
+
+// Print Preview Studio IPC
+ipcMain.handle('print-preview:init', async () => {
+  await refreshPrinters();
+  const cfg = readConfig();
+  const src = printSourceWindow && !printSourceWindow.isDestroyed() ? printSourceWindow : mainWindow;
+  return {
+    title: src && !src.isDestroyed() ? src.webContents.getTitle() : 'Clinic Sheet',
+    printers: cachedPrinters.map((p) => ({ name: p.name, displayName: p.displayName })),
+    defaultPrinter: cfg.defaultPrinter,
+  };
+});
+ipcMain.handle('print-preview:refresh-printers', async () => {
+  await refreshPrinters();
+  return {
+    printers: cachedPrinters.map((p) => ({ name: p.name, displayName: p.displayName })),
+    defaultPrinter: readConfig().defaultPrinter,
+  };
+});
+ipcMain.handle('print-preview:render', async (_e, options) => {
+  const src = printSourceWindow && !printSourceWindow.isDestroyed() ? printSourceWindow : mainWindow;
+  if (!src || src.isDestroyed()) return { ok: false, error: 'Source page is not open.' };
+  try {
+    const pdfBuffer = await src.webContents.printToPDF(buildPrintToPdfOptions(options));
+    return { ok: true, base64: pdfBuffer.toString('base64') };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'PDF preview failed.' };
+  }
+});
+ipcMain.handle('print-preview:print', async (_e, options) => {
+  const src = printSourceWindow && !printSourceWindow.isDestroyed() ? printSourceWindow : mainWindow;
+  return printWindow(src, {
+    ...options,
+    silent: Boolean(options && options.deviceName),
+  });
+});
+ipcMain.handle('print-preview:save-pdf', async (_e, options) => {
+  const src = printSourceWindow && !printSourceWindow.isDestroyed() ? printSourceWindow : mainWindow;
+  if (!src || src.isDestroyed()) return { ok: false, error: 'Source page is not open.' };
+  try {
+    const pdfBuffer = await src.webContents.printToPDF(buildPrintToPdfOptions(options));
+    const targetDir = ensureDir(path.join(EXPORTS_ROOT(), todayStamp()));
+    const dest = getUniqueFilePath(targetDir, `kn-print-${dateTimeFileStamp()}.pdf`);
+    fs.writeFileSync(dest, pdfBuffer);
+    showNotification('PDF Exported', `Saved ${path.basename(dest)} to Exports folder.`);
+    return { ok: true, filePath: dest, fileName: path.basename(dest) };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'Save PDF failed.' };
+  }
+});
+ipcMain.on('print-preview:close', () => {
+  if (printPreviewWindow && !printPreviewWindow.isDestroyed()) printPreviewWindow.close();
+});
+
+// About Window IPC
+ipcMain.handle('about:get-info', async () => {
+  await refreshPrinters();
+  const cfg = readConfig();
+  return {
+    version: APP_VERSION,
+    osLabel: `Windows ${process.arch === 'ia32' ? '32-bit (ia32)' : '64-bit (x64)'}`,
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    serverUrl: cfg.serverUrl,
+    startPortal: cfg.startPortal,
+    defaultPrinter: cfg.defaultPrinter,
+    printerCount: cachedPrinters.length,
+    lastBackupIso: cfg.lastBackupIso,
+    exportsRoot: EXPORTS_ROOT(),
+    backupsRoot: BACKUPS_ROOT(),
+  };
+});
+ipcMain.on('about:open-releases', () => {
+  shell
+    .openExternal('https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest')
+    .catch(() => undefined);
+});
+ipcMain.handle('about:copy-text', (_e, text) => {
+  clipboard.writeText(String(text || ''));
+  return true;
+});
+ipcMain.on('about:close', () => {
+  if (aboutWindow && !aboutWindow.isDestroyed()) aboutWindow.close();
+});
+
+// Quick Command Palette IPC
+ipcMain.handle('palette:get-state', () => {
+  const cfg = readConfig();
+  return {
+    version: APP_VERSION,
+    alwaysOnTop: cfg.alwaysOnTop,
+    eyeComfort: cfg.eyeComfortMode,
+  };
+});
+ipcMain.handle('palette:run-action', (_e, actionId) => {
+  if (paletteWindow && !paletteWindow.isDestroyed()) paletteWindow.close();
+  const id = String(actionId || '');
+  if (id.startsWith('portal:')) {
+    focusMainWindow();
+    loadPortal(id.slice(7));
+  } else if (id.startsWith('newwin:')) {
+    openSecondaryWindow(id.slice(7));
+  } else if (id === 'print-preview') {
+    openPrintPreview(mainWindow);
+  } else if (id === 'quick-print') {
+    printWindow(mainWindow);
+  } else if (id === 'snapshot') {
+    captureWindowSnapshot(mainWindow).catch(() => undefined);
+  } else if (id === 'toggle-pin') {
+    applyAlwaysOnTop(!readConfig().alwaysOnTop);
+  } else if (id === 'toggle-comfort') {
+    applyEyeComfortMode(!readConfig().eyeComfortMode).catch(() => undefined);
+  } else if (id === 'backup') {
+    performLocalBackup(true).catch(() => undefined);
+  } else if (id === 'exports') {
+    shell.openPath(ensureDir(EXPORTS_ROOT()));
+  } else if (id === 'backups') {
+    shell.openPath(ensureDir(BACKUPS_ROOT()));
+  } else if (id === 'lock') {
+    openLockScreen();
+  } else if (id === 'diag') {
+    showConnectionCheckDialog().catch(() => undefined);
+  } else if (id === 'updates') {
+    manualCheckForUpdates().catch(() => undefined);
+  } else if (id === 'about') {
+    openAboutWindow();
+  }
+  return true;
+});
+ipcMain.on('palette:close', () => {
+  if (paletteWindow && !paletteWindow.isDestroyed()) paletteWindow.close();
 });
 
 // Lock / PIN Dialog IPC

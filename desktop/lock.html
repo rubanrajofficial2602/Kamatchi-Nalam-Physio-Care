@@ -8,86 +8,148 @@
   html, body {
     width: 100%;
     height: 100%;
-    font-family: "Segoe UI", Arial, sans-serif;
-    background: linear-gradient(145deg, #1E0644 0%, #3A1478 55%, #5B21B6 100%);
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background:
+      radial-gradient(circle at 20% 25%, rgba(139, 92, 246, 0.45) 0%, transparent 50%),
+      radial-gradient(circle at 80% 75%, rgba(192, 132, 252, 0.28) 0%, transparent 55%),
+      linear-gradient(145deg, #150432 0%, #2E0C66 55%, #4C1D95 100%);
     color: #170F26;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     user-select: none;
   }
-  .card {
-    width: 360px;
-    background: #FFFFFF;
-    border-radius: 18px;
-    padding: 28px 26px 24px;
-    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.38);
+  .clock-wrap {
     text-align: center;
+    color: #FFFFFF;
+    margin-bottom: 22px;
+  }
+  .time {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    line-height: 1.05;
+  }
+  .date {
+    margin-top: 4px;
+    font-size: 13px;
+    color: #DDD6FE;
+    letter-spacing: 0.04em;
+  }
+  .card {
+    width: 370px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 22px;
+    padding: 28px 26px 22px;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.45);
+    text-align: center;
+    animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes popIn {
+    0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .card.shake {
+    animation: shake 0.32s ease-in-out;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    50% { transform: translateX(8px); }
+    75% { transform: translateX(-5px); }
   }
   .logo {
-    width: 60px;
-    height: 60px;
-    border-radius: 14px;
+    width: 62px;
+    height: 62px;
+    border-radius: 16px;
     border: 1px solid #E5DDF5;
     padding: 4px;
     object-fit: contain;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
+    background: #FFFFFF;
   }
-  h2 { font-size: 18px; color: #23084E; margin-bottom: 4px; }
-  p { font-size: 12px; color: #4D3F68; margin-bottom: 16px; line-height: 1.4; }
+  h2 { font-size: 18px; font-weight: 800; color: #23084E; margin-bottom: 4px; }
+  p { font-size: 12px; color: #4D3F68; margin-bottom: 16px; line-height: 1.45; }
   input {
     width: 100%;
     padding: 12px 14px;
     border-radius: 12px;
     border: 1.5px solid #C4B5FD;
-    font-size: 20px;
-    letter-spacing: 0.35em;
+    font-size: 22px;
+    letter-spacing: 0.38em;
     text-align: center;
     font-family: Consolas, monospace;
     color: #23084E;
     outline: none;
     margin-bottom: 10px;
+    background: #FAF8FF;
   }
-  input:focus { border-color: #5B21B6; box-shadow: 0 0 0 3px rgba(91, 33, 182, 0.14); }
+  input:focus { border-color: #5B21B6; background: #FFFFFF; box-shadow: 0 0 0 3px rgba(91, 33, 182, 0.16); }
   .err {
     font-size: 11.5px;
     color: #B91C1C;
     background: #FEF2F2;
     border: 1px solid #FECACA;
-    border-radius: 8px;
-    padding: 6px 8px;
+    border-radius: 9px;
+    padding: 7px 10px;
     margin-bottom: 10px;
     display: none;
   }
   button {
     width: 100%;
-    padding: 11px;
+    padding: 12px;
     border-radius: 12px;
     border: none;
-    background: linear-gradient(90deg, #23084E, #5B21B6);
+    background: linear-gradient(90deg, #23084E, #6D28D9);
     color: #FFFFFF;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
+    box-shadow: 0 8px 18px rgba(91, 33, 182, 0.25);
   }
-  button:hover { opacity: 0.94; }
+  button:hover { filter: brightness(1.06); }
   .hint { margin-top: 12px; font-size: 10.5px; color: #6B5B87; }
 </style>
 </head>
 <body>
-  <div class="card">
+  <div class="clock-wrap">
+    <div class="time" id="clock">00:00</div>
+    <div class="date" id="date"></div>
+  </div>
+  <div class="card" id="card">
     <img class="logo" src="assets/icon.png" alt="Logo" />
-    <h2>Screen Locked</h2>
-    <p>Patient charts are hidden for reception privacy. Enter your clinic PIN to continue without losing unsaved work.</p>
+    <h2>Reception Screen Locked</h2>
+    <p>Patient charts are hidden for privacy. Enter your clinic PIN to resume without losing unsaved work.</p>
     <div id="err" class="err">Incorrect PIN. Please try again.</div>
     <form id="f">
       <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autofocus />
       <button type="submit">Unlock Workspace</button>
     </form>
-    <div class="hint">Forgot your PIN? Restart the app or clear config in user data.</div>
+    <div class="hint">Shortcut: Press Ctrl+L anytime to lock the clinic desk.</div>
   </div>
   <script>
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      document.getElementById('date').textContent = now.toLocaleDateString([], {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+    }
+    updateClock();
+    setInterval(updateClock, 10000);
+
     const form = document.getElementById('f');
+    const card = document.getElementById('card');
     const input = document.getElementById('pin');
     const err = document.getElementById('err');
     form.addEventListener('submit', async (e) => {
@@ -96,6 +158,9 @@
       const ok = await window.lockApi.unlock(input.value.trim());
       if (!ok) {
         err.style.display = 'block';
+        card.classList.remove('shake');
+        void card.offsetWidth;
+        card.classList.add('shake');
         input.value = '';
         input.focus();
       }
