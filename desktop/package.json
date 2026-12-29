@@ -1,7 +1,7 @@
 {
   "name": "kamatchi-nalam-desktop",
   "productName": "Kamatchi Nalam Physio Care",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Official Windows Desktop App for Kamatchi Nalam Physio Care — Clinic, Admin & Super Admin Portals",
   "main": "main.cjs",
   "author": "Kamatchi Nalam Physio Care",
@@ -61,6 +61,7 @@
       "perMachine": false,
       "allowElevation": false,
       "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,

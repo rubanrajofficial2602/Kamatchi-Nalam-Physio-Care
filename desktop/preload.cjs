@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('kamatchiDesktop', {
   isDesktopApp: true,
   platform: process.platform,
-  appVersion: '1.1.0',
+  appVersion: '1.1.2',
   printCurrentPage: () => ipcRenderer.send('desktop:print'),
   openServerSettings: (url) => ipcRenderer.invoke('desktop:set-server-url', url),
   getConfig: () => ipcRenderer.invoke('desktop:get-config'),

@@ -25,8 +25,9 @@ try {
   autoUpdater = null;
 }
 
-const APP_VERSION = '1.1.0';
-const DEFAULT_SERVER_URL = 'https://kamatchinalamphysiocare.com';
+const APP_VERSION = '1.1.2';
+const DEFAULT_SERVER_URL = 'https://ais-pre-zugmn6eryfxvk7lig4ccmf-625694377939.asia-east1.run.app';
+const CUSTOM_DOMAIN_URL = 'https://kamatchinalamphysiocare.com';
 const FALLBACK_SERVER_URL =
   'https://ais-pre-zugmn6eryfxvk7lig4ccmf-625694377939.asia-east1.run.app';
 const PARTITION_NAME = 'persist:kamatchi';
@@ -54,6 +55,33 @@ let trayHintShown = false;
 let cachedPrinters = [];
 let idleTimer = null;
 let lastDailyBackupDate = '';
+
+function logError(label, err) {
+  try {
+    const dir = path.join(app.getPath('documents'), 'KamatchiNalam-Backups');
+    fs.mkdirSync(dir, { recursive: true });
+    const msg = `[${new Date().toISOString()}] ${label}: ${err && err.stack ? err.stack : err}\n`;
+    fs.appendFileSync(path.join(dir, 'desktop-error.log'), msg, 'utf8');
+  } catch {
+    // Ignore log write failure
+  }
+}
+
+process.on('uncaughtException', (err) => {
+  logError('uncaughtException', err);
+  try {
+    dialog.showErrorBox(
+      'Kamatchi Nalam Desktop — Startup Error',
+      `An unexpected error occurred:\n\n${err && err.message ? err.message : String(err)}\n\nPlease close and reopen the app, or check Documents\\KamatchiNalam-Backups\\desktop-error.log.`
+    );
+  } catch {
+    // Ignore dialog failure
+  }
+});
+
+process.on('unhandledRejection', (reason) => {
+  logError('unhandledRejection', reason);
+});
 
 // ---------------------------------------------------------------------------
 // Configuration & Secure PIN Hashing
@@ -708,6 +736,16 @@ function wireWindowBehavior(win, portalLabel) {
       if (!isMainFrame || errorCode === -3) return;
       if (validatedURL && validatedURL.startsWith('data:')) return;
       const current = readConfig();
+      // Auto-fallback to working AI Studio URL if custom domain fails
+      if (
+        current.serverUrl !== FALLBACK_SERVER_URL &&
+        validatedURL &&
+        validatedURL.startsWith(current.serverUrl)
+      ) {
+        saveConfig({ serverUrl: FALLBACK_SERVER_URL });
+        loadPortal(current.startPortal, win);
+        return;
+      }
       const html = buildOfflineHtml(current.serverUrl, current.startPortal, errorDescription);
       win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
       if (portalLabel === 'main') {
@@ -715,6 +753,28 @@ function wireWindowBehavior(win, portalLabel) {
       }
     }
   );
+
+  // Detect HTTP 404/5xx (e.g. custom domain not yet routing) so user never gets a blank/404 page
+  win.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+    if (httpResponseCode && httpResponseCode >= 400 && !url.startsWith('data:')) {
+      const current = readConfig();
+      if (url.startsWith(CUSTOM_DOMAIN_URL)) {
+        saveConfig({ serverUrl: FALLBACK_SERVER_URL });
+        loadPortal(current.startPortal, win);
+        showNotification(
+          'Switched to Backup Live URL',
+          'Custom domain returned an error, so the desktop app connected to your live clinic URL automatically.'
+        );
+      } else {
+        const html = buildOfflineHtml(
+          current.serverUrl,
+          current.startPortal,
+          `Server returned HTTP ${httpResponseCode}.`
+        );
+        win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+      }
+    }
+  });
 }
 
 function openSecondaryWindow(portalPath) {
@@ -760,7 +820,7 @@ function showServerUrlDialog() {
     })
     .then(({ response }) => {
       if (response === 0) {
-        saveConfig({ serverUrl: DEFAULT_SERVER_URL });
+        saveConfig({ serverUrl: CUSTOM_DOMAIN_URL });
         loadPortal(readConfig().startPortal);
       } else if (response === 1) {
         saveConfig({ serverUrl: FALLBACK_SERVER_URL });
@@ -1180,15 +1240,20 @@ function createMainWindow(initialPortal) {
 
   const reveal = () => {
     closeSplash();
-    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
-      mainWindow.maximize();
-      mainWindow.show();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (!mainWindow.isVisible()) {
+        mainWindow.maximize();
+        mainWindow.show();
+      }
+      mainWindow.focus();
     }
   };
 
   mainWindow.once('ready-to-show', reveal);
+  mainWindow.webContents.once('did-finish-load', reveal);
+  mainWindow.webContents.once('did-fail-load', reveal);
   // Safety fallback so splash screen never stays stuck forever
-  setTimeout(reveal, 6500);
+  setTimeout(reveal, 3500);
 
   mainWindow.webContents.on('did-finish-load', () => {
     refreshPrinters().catch(() => undefined);
