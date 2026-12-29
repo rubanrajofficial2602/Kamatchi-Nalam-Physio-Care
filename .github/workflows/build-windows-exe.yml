@@ -44,7 +44,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: KamatchiNalam-Windows-EXE
-          path: desktop/dist-installer/*.exe
+          path: |
+            desktop/dist-installer/*.exe
+            desktop/dist-installer/latest.yml
+            desktop/dist-installer/*.blockmap
           if-no-files-found: error
           retention-days: 90
 
@@ -52,5 +55,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: desktop/dist-installer/*.exe
+          files: |
+            desktop/dist-installer/*.exe
+            desktop/dist-installer/latest.yml
+            desktop/dist-installer/*.blockmap
           generate_release_notes: true

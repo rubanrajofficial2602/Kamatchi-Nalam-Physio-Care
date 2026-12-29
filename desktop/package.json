@@ -1,8 +1,8 @@
 {
   "name": "kamatchi-nalam-desktop",
   "productName": "Kamatchi Nalam Physio Care",
-  "version": "1.0.0",
-  "description": "Windows Desktop App for Kamatchi Nalam Physio Care — Clinic, Admin & Super Admin Portals",
+  "version": "1.1.0",
+  "description": "Advanced Windows Desktop App for Kamatchi Nalam Physio Care — Clinic, Admin & Super Admin Portals",
   "main": "main.cjs",
   "author": "Kamatchi Nalam Physio Care",
   "license": "UNLICENSED",
@@ -10,6 +10,9 @@
   "scripts": {
     "start": "electron .",
     "build:win": "electron-builder --win nsis portable --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
   },
   "devDependencies": {
     "electron": "35.1.5",
@@ -25,10 +28,21 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "lock-preload.cjs",
+      "splash.html",
+      "lock.html",
+      "pin-dialog.html",
       "assets/**/*",
       "package.json"
     ],
     "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "rubanrajofficial2602",
+        "repo": "Kamatchi-Nalam-Physio-Care"
+      }
+    ],
     "win": {
       "icon": "assets/icon.ico",
       "target": [

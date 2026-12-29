@@ -1,28 +1,30 @@
-# How to Download Your Windows `.exe` Installer (Beginner Guide)
+# How to Build & Use Your Windows `.exe` Desktop App (v1.1.0)
 
-Everything technical is **already built and ready** inside the `desktop/` folder and `.github/workflows/build-windows-exe.yml`. You do **not** need to write any code or install Node.js on your PC!
+Everything is built and verified inside `desktop/` with zero errors.
 
-## Step 1: Publish Your Live Web App First
-Click the **Publish** button so your latest Clinic, Admin, and Super Admin portals are live online. Your Windows app connects to your live cloud server & Firebase Firestore so **no data is ever lost**.
+## Step 1: Push to GitHub
+Click the **GitHub** button in AI Studio and push/sync to `rubanrajofficial2602/Kamatchi-Nalam-Physio-Care`.
 
-## Step 2: Sync This Project to GitHub
-1. Click the **GitHub** button in AI Studio.
-2. Connect your free GitHub account and create/select a repository (e.g., `kamatchi-nalam-physio`).
-3. Click **Push / Sync**.
+## Step 2: Download Your Windows `.exe`
+1. Open your repository on **github.com → Actions**.
+2. Open **Build Windows Desktop Installer (.exe)** (it starts automatically when pushed, or click **Run workflow**).
+3. Wait 2–4 minutes until the green checkmark ✅ appears.
+4. Click the run → **Artifacts → KamatchiNalam-Windows-EXE** to download:
+   - **`KamatchiNalam-PhysioCare-Setup-1.1.0.exe`** — Full Windows installer (Desktop + Start Menu shortcuts).
+   - **`KamatchiNalam-PhysioCare-Portable-1.1.0.exe`** — Single-file portable app (no install needed).
 
-## Step 3: Download Your Windows `.exe` File (Automatic Cloud Build)
-1. Open your repository on **github.com**.
-2. Click the **Actions** tab at the top.
-3. On the left, click **Build Windows Desktop Installer (.exe)**.
-4. If it is not already running, click **Run workflow → Run workflow** (takes about 2–4 minutes).
-5. When the green checkmark ✅ appears, click the completed run.
-6. Under **Artifacts**, click **KamatchiNalam-Windows-EXE** to download a `.zip` containing:
-   - **`KamatchiNalam-PhysioCare-Setup-1.0.0.exe`** — Full Windows installer (creates Desktop + Start Menu shortcuts).
-   - **`KamatchiNalam-PhysioCare-Portable-1.0.0.exe`** — Single-file portable app (runs immediately with no installation).
+> On first launch in Windows, if SmartScreen appears, click **More info → Run anyway** once.
 
-> **Note for first launch on Windows:** Because this installer does not have a paid code-signing certificate yet, Windows may show *"Windows protected your PC"*. Click **More info → Run anyway** once to open it safely.
-
-## Inside the Windows App
-- Top menu **Portals**: switch instantly between **Clinic Portal**, **Admin Portal**, **Super Admin Portal**, and **User Website**, or choose your default startup portal.
-- Top menu **Actions**: **Print Current Sheet (`Ctrl+P`)**, **Reload**, or **Switch Live Server URL** (between `https://kamatchinalamphysiocare.com` and your AI Studio published backup URL).
-- Every update you publish from AI Studio appears automatically inside the Windows app — **no need to reinstall the `.exe` for normal web updates!**
+## Included Advanced Desktop Features (v1.1.0)
+- **System Tray** — Runs quietly near the Windows clock with 1-click portal shortcuts (use **Portals → Quit Completely** to exit).
+- **Auto-Start with Windows** — Toggle under **Actions → Start Automatically with Windows**.
+- **Dual-Monitor / Multi-Window** — **Portals → Open in New Window (Dual Monitor)**.
+- **Global Shortcuts** — `Ctrl+Shift+C` (Clinic), `Ctrl+Shift+A` (Admin), `Ctrl+Shift+S` (Super Admin), `Ctrl+Shift+P` (Quick Print).
+- **Smart Printer Settings** — Choose any installed A4/thermal printer + optional silent print under **Actions → Printer Settings**.
+- **Auto-Organized Exports** — Saves PDF/Word/Excel/CSV into `Documents\KamatchiNalam-Exports\YYYY-MM-DD\`.
+- **Daily Local Auto-Backup** — Saves timestamped snapshots to `Documents\KamatchiNalam-Backups\` (keeps latest 30) plus manual **Backup Local Data Now**.
+- **Reception Privacy PIN Lock** — **Security → Set Lock PIN...**, **Lock Screen Now (`Ctrl+L`)**, and **Auto-Lock After Idle** (preserves unsaved form edits behind the lock!).
+- **Hybrid Offline Reconnect** — Persistent cache, offline reconnect assistant, backup/export folder buttons & live server URL switcher.
+- **Auto-Updater** — Checks GitHub Releases automatically and prompts **Restart to Update** when a newer `.exe` is released.
+- **Native Windows Notifications** — Alerts for exports, backups, offline state, tray minimize, and updates.
+- **Branded Splash Screen & Diagnostics** — Purple startup screen plus **Help → Connection Check & Diagnostics** (ping speed, cache clear, user data folder).

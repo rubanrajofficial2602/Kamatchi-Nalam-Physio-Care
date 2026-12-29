@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Set Reception Lock PIN</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #FAF8FF;
+    color: #170F26;
+    padding: 20px;
+  }
+  h3 { font-size: 16px; color: #23084E; margin-bottom: 4px; }
+  p { font-size: 12px; color: #4D3F68; margin-bottom: 14px; line-height: 1.4; }
+  label { display: block; font-size: 11px; font-weight: 700; color: #23084E; margin-bottom: 5px; }
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1.5px solid #D5C7F2;
+    font-size: 15px;
+    font-family: Consolas, monospace;
+    letter-spacing: 0.2em;
+    margin-bottom: 12px;
+    background: #FFFFFF;
+  }
+  .msg { font-size: 11.5px; margin-bottom: 10px; color: #B91C1C; display: none; }
+  .msg.ok { color: #047857; }
+  .row { display: flex; gap: 8px; }
+  button {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #D5C7F2;
+    background: #FFFFFF;
+    color: #23084E;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.primary { background: #5B21B6; border-color: #5B21B6; color: #FFFFFF; }
+  button.danger { color: #B91C1C; border-color: #FECACA; background: #FEF2F2; }
+</style>
+</head>
+<body>
+  <h3>Reception Lock PIN</h3>
+  <p>Choose a 4 to 8 digit PIN to protect patient records when idle or when you press <strong>Ctrl+L</strong>.</p>
+  <div id="msg" class="msg"></div>
+  <form id="f">
+    <label for="p1">New PIN</label>
+    <input id="p1" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 digits" autofocus />
+    <label for="p2">Confirm PIN</label>
+    <input id="p2" type="password" inputmode="numeric" maxlength="8" placeholder="Re-enter PIN" />
+    <div class="row">
+      <button type="submit" class="primary">Save PIN</button>
+      <button type="button" id="disable" class="danger" style="display:none;">Disable PIN</button>
+      <button type="button" id="cancel">Close</button>
+    </div>
+  </form>
+  <script>
+    const msg = document.getElementById('msg');
+    const p1 = document.getElementById('p1');
+    const p2 = document.getElementById('p2');
+    const disableBtn = document.getElementById('disable');
+
+    function show(text, ok) {
+      msg.textContent = text;
+      msg.className = ok ? 'msg ok' : 'msg';
+      msg.style.display = 'block';
+    }
+
+    window.lockApi.hasPin().then((has) => {
+      if (has) disableBtn.style.display = 'block';
+    });
+
+    document.getElementById('f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const a = p1.value.trim();
+      const b = p2.value.trim();
+      if (!/^\d{4,8}$/.test(a)) {
+        show('Please enter 4 to 8 digits only.', false);
+        return;
+      }
+      if (a !== b) {
+        show('PINs do not match.', false);
+        return;
+      }
+      await window.lockApi.setPin(a);
+      show('PIN saved securely!', true);
+      setTimeout(() => window.lockApi.closePinDialog(), 700);
+    });
+
+    disableBtn.addEventListener('click', async () => {
+      await window.lockApi.clearPin();
+      show('Lock PIN removed.', true);
+      setTimeout(() => window.lockApi.closePinDialog(), 600);
+    });
+
+    document.getElementById('cancel').addEventListener('click', () => {
+      window.lockApi.closePinDialog();
+    });
+  </script>
+</body>
+</html>
