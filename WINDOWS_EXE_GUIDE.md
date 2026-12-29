@@ -1,30 +1,37 @@
-# How to Build & Use Your Windows `.exe` Desktop App (v1.1.0)
+# How to Build, Verify & Install Your Windows `.exe` Safely (v1.1.1)
 
-Everything is built and verified inside `desktop/` with zero errors.
+Everything is configured inside `desktop/` to minimize antivirus false positives.
 
-## Step 1: Push to GitHub
-Click the **GitHub** button in AI Studio and push/sync to `rubanrajofficial2602/Kamatchi-Nalam-Physio-Care`.
+## Why Antivirus Warnings Happen (Important Honesty Note)
+- Your app code itself contains **no malware or scripts** — it only connects to your clinic website and Firebase Firestore.
+- Windows Defender and third-party antivirus software (Avast, McAfee, Quick Heal, Norton, etc.) sometimes warn on **brand-new unsigned `.exe` files** because they don't yet have a paid **Code Signing Certificate** or download reputation.
+- In **v1.1.1**, we made 3 key fixes to dramatically reduce false positives:
+  1. **Removed the `portable` self-extracting `.exe`** (the #1 cause of antivirus false positives).
+  2. Switched to a **standard non-elevated Windows installer** (`asInvoker`, `allowElevation: false`, `compression: "normal"`) with full publisher metadata.
+  3. Generated **`SHA256SUMS.txt`** on every build so you can verify file integrity, plus built-in support for a real **Code Signing Certificate** (`WIN_CSC_LINK` & `WIN_CSC_KEY_PASSWORD` GitHub Secrets) whenever you purchase one.
 
-## Step 2: Download Your Windows `.exe`
-1. Open your repository on **github.com → Actions**.
-2. Open **Build Windows Desktop Installer (.exe)** (it starts automatically when pushed, or click **Run workflow**).
-3. Wait 2–4 minutes until the green checkmark ✅ appears.
-4. Click the run → **Artifacts → KamatchiNalam-Windows-EXE** to download:
-   - **`KamatchiNalam-PhysioCare-Setup-1.1.0.exe`** — Full Windows installer (Desktop + Start Menu shortcuts).
-   - **`KamatchiNalam-PhysioCare-Portable-1.1.0.exe`** — Single-file portable app (no install needed).
+## Step 1: Push & Download v1.1.1
+1. Click the **GitHub** button in AI Studio and push to `rubanrajofficial2602/Kamatchi-Nalam-Physio-Care`.
+2. Open **Actions → Build Windows Desktop Installer (.exe)** on GitHub and wait for the green checkmark ✅.
+3. Download **`KamatchiNalam-Windows-EXE`** under **Artifacts** and unzip it.
+4. Run **`KamatchiNalam-PhysioCare-Setup-1.1.1.exe`**.
 
-> On first launch in Windows, if SmartScreen appears, click **More info → Run anyway** once.
+## Step 2: If Windows Defender / SmartScreen Still Prompts
+- **SmartScreen ("Windows protected your PC"):** Click **More info → Run anyway** once.
+- **If Windows Defender quarantined the file:**
+  1. Submit it as a **free false-positive review** to Microsoft Security Intelligence:
+     `https://www.microsoft.com/en-us/wdsi/filesubmission`
+     (Choose *Software developer*, upload `KamatchiNalam-PhysioCare-Setup-1.1.1.exe` — Microsoft typically clears false positives within 24–48 hours.)
+  2. **Temporary trusted option on your own clinic PC:** Open *Windows Security → Virus & threat protection → Protection history*, review the exact file `KamatchiNalam-PhysioCare-Setup-1.1.1.exe`, and click **Restore / Allow** (only if you downloaded it directly from your own GitHub Actions run!).
 
-## Included Advanced Desktop Features (v1.1.0)
-- **System Tray** — Runs quietly near the Windows clock with 1-click portal shortcuts (use **Portals → Quit Completely** to exit).
-- **Auto-Start with Windows** — Toggle under **Actions → Start Automatically with Windows**.
-- **Dual-Monitor / Multi-Window** — **Portals → Open in New Window (Dual Monitor)**.
-- **Global Shortcuts** — `Ctrl+Shift+C` (Clinic), `Ctrl+Shift+A` (Admin), `Ctrl+Shift+S` (Super Admin), `Ctrl+Shift+P` (Quick Print).
-- **Smart Printer Settings** — Choose any installed A4/thermal printer + optional silent print under **Actions → Printer Settings**.
-- **Auto-Organized Exports** — Saves PDF/Word/Excel/CSV into `Documents\KamatchiNalam-Exports\YYYY-MM-DD\`.
-- **Daily Local Auto-Backup** — Saves timestamped snapshots to `Documents\KamatchiNalam-Backups\` (keeps latest 30) plus manual **Backup Local Data Now**.
-- **Reception Privacy PIN Lock** — **Security → Set Lock PIN...**, **Lock Screen Now (`Ctrl+L`)**, and **Auto-Lock After Idle** (preserves unsaved form edits behind the lock!).
-- **Hybrid Offline Reconnect** — Persistent cache, offline reconnect assistant, backup/export folder buttons & live server URL switcher.
-- **Auto-Updater** — Checks GitHub Releases automatically and prompts **Restart to Update** when a newer `.exe` is released.
-- **Native Windows Notifications** — Alerts for exports, backups, offline state, tray minimize, and updates.
-- **Branded Splash Screen & Diagnostics** — Purple startup screen plus **Help → Connection Check & Diagnostics** (ping speed, cache clear, user data folder).
+## Best Zero-Warning Alternative (Free, Instant!)
+Open **`https://kamatchinalamphysiocare.com`** in **Chrome or Edge on Windows** and click **Install App** in the address bar.
+You get a **Desktop shortcut, taskbar icon, and standalone app window** with **zero antivirus or SmartScreen warnings ever** because it runs inside Microsoft Edge / Google Chrome's signed executable.
+
+## Optional: Permanent Verified Publisher Signing (No Warnings on Any PC)
+If you want every patient/staff PC to show your verified clinic name with zero SmartScreen prompts:
+1. Purchase an **OV/EV Windows Code Signing Certificate** (e.g. DigiCert, Sectigo, SSL.com, or Azure Trusted Signing).
+2. Add two secrets in GitHub → *Settings → Secrets and variables → Actions*:
+   - `WIN_CSC_LINK` (base64 `.pfx` certificate)
+   - `WIN_CSC_KEY_PASSWORD` (certificate password)
+3. Re-run the workflow — GitHub Actions automatically signs the `.exe` installer!

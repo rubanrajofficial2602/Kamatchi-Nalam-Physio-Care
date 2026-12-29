@@ -1,15 +1,15 @@
 {
   "name": "kamatchi-nalam-desktop",
   "productName": "Kamatchi Nalam Physio Care",
-  "version": "1.1.0",
-  "description": "Advanced Windows Desktop App for Kamatchi Nalam Physio Care — Clinic, Admin & Super Admin Portals",
+  "version": "1.1.1",
+  "description": "Official Windows Desktop App for Kamatchi Nalam Physio Care — Clinic, Admin & Super Admin Portals",
   "main": "main.cjs",
   "author": "Kamatchi Nalam Physio Care",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win nsis portable --x64 --publish never"
+    "build:win": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "electron-updater": "6.3.9"
@@ -22,6 +22,7 @@
     "appId": "com.kamatchinalamphysiocare.desktop",
     "productName": "Kamatchi Nalam Physio Care",
     "copyright": "Copyright © 2026 Kamatchi Nalam Physio Care",
+    "compression": "normal",
     "directories": {
       "output": "dist-installer"
     },
@@ -45,13 +46,13 @@
     ],
     "win": {
       "icon": "assets/icon.ico",
+      "publisherName": "Kamatchi Nalam Physio Care",
+      "legalTrademarks": "Kamatchi Nalam Physio Care",
+      "requestedExecutionLevel": "asInvoker",
+      "verifyUpdateCodeSignature": false,
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
-        },
-        {
-          "target": "portable",
           "arch": ["x64"]
         }
       ]
@@ -60,16 +61,16 @@
       "artifactName": "KamatchiNalam-PhysioCare-Setup-${version}.${ext}",
       "oneClick": false,
       "perMachine": false,
+      "allowElevation": false,
       "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Kamatchi Nalam Physio Care",
+      "uninstallDisplayName": "Kamatchi Nalam Physio Care",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "installerHeaderIcon": "assets/icon.ico"
-    },
-    "portable": {
-      "artifactName": "KamatchiNalam-PhysioCare-Portable-${version}.${ext}"
     }
   }
 }

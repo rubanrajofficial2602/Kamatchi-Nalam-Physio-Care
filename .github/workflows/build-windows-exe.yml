@@ -29,16 +29,35 @@ jobs:
         working-directory: desktop
         run: npm install --no-audit --no-fund
 
-      - name: Build Windows NSIS Setup & Portable EXE
-        working-directory: desktop
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --win nsis portable --x64 --publish never
-
-      - name: List generated EXE installers
+      - name: Build Clean Windows NSIS Installer
         working-directory: desktop
         shell: pwsh
-        run: Get-ChildItem -Path dist-installer -Filter *.exe | Format-Table Name, Length
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrEmpty($env:WIN_CSC_LINK)) {
+            $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
+            Remove-Item Env:WIN_CSC_LINK -ErrorAction SilentlyContinue
+            Remove-Item Env:WIN_CSC_KEY_PASSWORD -ErrorAction SilentlyContinue
+            Write-Host "Building unsigned NSIS installer (add WIN_CSC_LINK secret later for full SmartScreen signing)."
+          } else {
+            Write-Host "Building code-signed NSIS installer with Authenticode certificate."
+          }
+          npx electron-builder --win nsis --x64 --publish never
+
+      - name: Generate SHA-256 Checksum & List Installer
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path dist-installer -Filter *.exe
+          $lines = @()
+          foreach ($f in $files) {
+            $h = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash
+            $lines += "$h  $($f.Name)"
+            Write-Host "$($f.Name)  |  $([math]::Round($f.Length / 1MB, 1)) MB  |  SHA256: $h"
+          }
+          $lines | Set-Content -Path dist-installer/SHA256SUMS.txt -Encoding UTF8
 
       - name: Upload Windows EXE Artifacts
         uses: actions/upload-artifact@v4
@@ -46,6 +65,7 @@ jobs:
           name: KamatchiNalam-Windows-EXE
           path: |
             desktop/dist-installer/*.exe
+            desktop/dist-installer/SHA256SUMS.txt
             desktop/dist-installer/latest.yml
             desktop/dist-installer/*.blockmap
           if-no-files-found: error
@@ -57,6 +77,7 @@ jobs:
         with:
           files: |
             desktop/dist-installer/*.exe
+            desktop/dist-installer/SHA256SUMS.txt
             desktop/dist-installer/latest.yml
             desktop/dist-installer/*.blockmap
           generate_release_notes: true
