@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const require = createRequire(import.meta.url);
 
 const PKG_PATH = path.join(__dirname, 'package.json');
 const PROFILE_PATH = path.join(__dirname, 'app-profile.json');
@@ -130,6 +132,7 @@ function buildProfilePayload(profile) {
 
 function buildElectronBuilderConfig(profile) {
   return {
+    extends: null,
     appId: profile.appId,
     productName: profile.productName,
     copyright: 'Copyright © 2026 Kamatchi Nalam Physio Care',
@@ -174,7 +177,29 @@ function buildElectronBuilderConfig(profile) {
   };
 }
 
+function resolveElectronBuilderCli() {
+  try {
+    const pkgPath = require.resolve('electron-builder/package.json', { paths: [__dirname] });
+    const ebPkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    const binRel =
+      typeof ebPkg.bin === 'string'
+        ? ebPkg.bin
+        : ebPkg.bin && (ebPkg.bin['electron-builder'] || Object.values(ebPkg.bin)[0]);
+    if (binRel) {
+      return path.resolve(path.dirname(pkgPath), binRel);
+    }
+  } catch {
+    // Fallback below
+  }
+  const fallback = path.join(__dirname, 'node_modules', 'electron-builder', 'cli.js');
+  if (fs.existsSync(fallback)) return fallback;
+  throw new Error('Could not locate local electron-builder CLI. Run "npm install" inside desktop/.');
+}
+
 function validateConfig(config) {
+  if (config.extends !== null) {
+    throw new Error('Config must set extends: null to avoid merging desktop/package.json build settings');
+  }
   const iconPath = path.join(__dirname, config.win.icon);
   if (!fs.existsSync(iconPath)) {
     throw new Error(`Missing icon file: ${iconPath}`);
@@ -229,7 +254,7 @@ function run() {
       const ebConfig = buildElectronBuilderConfig(profile);
       validateConfig(ebConfig);
 
-      const configFileName = `.eb-config-${profile.key}.json`;
+      const configFileName = `electron-builder.${profile.key}.json`;
       const configPath = path.join(__dirname, configFileName);
       tempConfigs.push(configPath);
 
@@ -239,22 +264,23 @@ function run() {
 
       if (DRY_RUN) {
         console.log(
-          `DRY RUN OK -> output: ${ebConfig.directories.output} | setup: ${ebConfig.nsis.artifactName} | zip: ${ebConfig.win.artifactName} | partition: ${profile.partition} | shortcut: ${profile.focusShortcutLabel}`
+          `DRY RUN OK -> config: ${configFileName} | output: ${ebConfig.directories.output} | setup: ${ebConfig.nsis.artifactName} | zip: ${ebConfig.win.artifactName} | partition: ${profile.partition} | shortcut: ${profile.focusShortcutLabel}`
         );
         continue;
       }
 
+      const cliPath = resolveElectronBuilderCli();
       fs.writeFileSync(PROFILE_PATH, JSON.stringify(buildProfilePayload(profile), null, 2), 'utf8');
       fs.writeFileSync(configPath, JSON.stringify(ebConfig, null, 2), 'utf8');
 
-      const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
       const result = spawnSync(
-        npxCmd,
-        ['electron-builder', '--config', configFileName, '--win', 'nsis', 'zip', '--x64', '--publish', 'never'],
+        process.execPath,
+        [cliPath, '--config', configPath, '--win', '--x64', '--publish', 'never'],
         {
           cwd: __dirname,
           stdio: 'inherit',
-          shell: process.platform === 'win32',
+          shell: false,
+          env: process.env,
         }
       );
 

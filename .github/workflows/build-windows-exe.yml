@@ -78,19 +78,20 @@ jobs:
             $dst = "$bundle/$($app.folder)"
             New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
-            $exes = Get-ChildItem -Path $src -File -Filter "*.exe" | Where-Object { $_.Name -notlike "*blockmap*" }
-            $zips = Get-ChildItem -Path $src -File -Filter "*.zip"
-            if (-not $exes) { throw "Missing Setup .exe for $($app.key) in $src" }
-            if (-not $zips) { throw "Missing NoInstall .zip for $($app.key) in $src" }
+            $exes = @(Get-ChildItem -Path $src -File -Filter "*.exe" | Where-Object { $_.Name -notlike "*blockmap*" })
+            $zips = @(Get-ChildItem -Path $src -File -Filter "*.zip")
+            if ($exes.Count -eq 0) { throw "Missing Setup .exe for $($app.key) in $src" }
+            if ($zips.Count -eq 0) { throw "Missing NoInstall .zip for $($app.key) in $src" }
 
-            foreach ($f in ($exes + $zips)) {
-              Copy-Item -Path $f.FullName -Destination "$dst/$($f.Name)" -Force
-              $h = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash
+            $appFiles = @($exes) + @($zips)
+            foreach ($f in $appFiles) {
+              Copy-Item -LiteralPath $f.FullName -Destination "$dst/$($f.Name)" -Force
+              $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $f.FullName).Hash
               $innerChecksums += "$h  $($app.folder)/$($f.Name)"
             }
             # Also copy individual Setup.exe into dist-release for optional direct download
             foreach ($f in $exes) {
-              Copy-Item -Path $f.FullName -Destination "$out/$($f.Name)" -Force
+              Copy-Item -LiteralPath $f.FullName -Destination "$out/$($f.Name)" -Force
             }
 
             $launcherPath = "windows-launchers/$($app.launcher)"
@@ -141,18 +142,26 @@ jobs:
           $readme | Set-Content -Path "$bundle/README-3-SEPARATE-APPS.txt" -Encoding UTF8
           $innerChecksums | Set-Content -Path "$bundle/SHA256SUMS.txt" -Encoding UTF8
 
-          $combinedZip = "$out/KamatchiNalam-All-3-Separate-Apps-$ver.zip"
-          Compress-Archive -Path "$bundle/*" -DestinationPath $combinedZip -CompressionLevel Fastest -Force
+          $combinedZip = Join-Path (Resolve-Path $out).Path "KamatchiNalam-All-3-Separate-Apps-$ver.zip"
+          $bundlePath = (Resolve-Path $bundle).Path
+          if (Test-Path -LiteralPath $combinedZip) { Remove-Item -LiteralPath $combinedZip -Force }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $bundlePath,
+            $combinedZip,
+            [System.IO.Compression.CompressionLevel]::Fastest,
+            $false
+          )
           Write-Host "Created single combined ZIP: $combinedZip"
 
       - name: Generate Release SHA-256 Checksums
         working-directory: desktop
         shell: pwsh
         run: |
-          $files = Get-ChildItem -Path dist-release -File | Where-Object {
+          $files = @(Get-ChildItem -Path dist-release -File | Where-Object {
             $_.Extension -in @('.zip', '.exe')
-          } | Sort-Object Name
-          if (-not $files) { throw "No release files generated." }
+          } | Sort-Object Name)
+          if ($files.Count -eq 0) { throw "No release files generated." }
 
           $lines = @()
           $tableRows = @()
