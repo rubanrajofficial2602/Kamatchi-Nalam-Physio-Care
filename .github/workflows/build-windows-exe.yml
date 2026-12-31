@@ -78,8 +78,8 @@ jobs:
             $dst = "$bundle/$($app.folder)"
             New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
-            $exes = Get-ChildItem -Path $src -File -Filter "*.exe" | Where-Object { $_.Name -notlike "*blockmap*" }
-            $zips = Get-ChildItem -Path $src -File -Filter "*.zip"
+            $exes = @(Get-ChildItem -Path $src -File -Filter "*.exe" | Where-Object { $_.Name -notlike "*blockmap*" })
+            $zips = @(Get-ChildItem -Path $src -File -Filter "*.zip")
             if (-not $exes) { throw "Missing Setup .exe for $($app.key) in $src" }
             if (-not $zips) { throw "Missing NoInstall .zip for $($app.key) in $src" }
 
