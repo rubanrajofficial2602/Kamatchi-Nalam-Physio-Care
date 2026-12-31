@@ -123,13 +123,13 @@
   <div class="panel">
     <div class="search-wrap">
       <div class="icon">⌘</div>
-      <input id="q" type="text" placeholder="Type a portal, tool, or action..." autofocus />
+      <input id="q" type="text" placeholder="Type a command, tool, or folder..." autofocus />
       <span class="esc">ESC</span>
     </div>
     <div class="list" id="list"></div>
     <div class="foot">
       <span>Use ↑ ↓ arrows and Enter to run</span>
-      <span id="stateLabel">Kamatchi Nalam Desktop</span>
+      <span id="stateLabel">Standalone Desktop App</span>
     </div>
   </div>
 
@@ -138,24 +138,20 @@
     const list = document.getElementById('list');
     const stateLabel = document.getElementById('stateLabel');
 
-    const COMMANDS = [
-      { id: 'portal:/clinic', title: 'Open Clinic Desk Portal', desc: 'Queue, walk-ins, assessments, billing & clinical notes', key: 'Ctrl+Shift+C' },
-      { id: 'portal:/admin', title: 'Open Admin Portal', desc: 'CMS, expenses, bill dues & Care+ AI Studio', key: 'Ctrl+Shift+A' },
-      { id: 'portal:/super-admin', title: 'Open Super Admin Portal', desc: 'Platform controls & governance settings', key: 'Ctrl+Shift+S' },
-      { id: 'portal:/', title: 'Open Public Website', desc: 'Patient booking site & service overview', key: '' },
+    let COMMANDS = [
+      { id: 'portal-home', title: 'Open Workspace Home', desc: 'Return to this standalone application portal', key: '' },
+      { id: 'new-window', title: 'New Window (Dual Monitor)', desc: 'Open a second independent window of this app', key: '' },
       { id: 'print-preview', title: 'Print Preview Studio', desc: 'Live PDF preview, paper size, margins & Save PDF', key: 'Ctrl+P' },
       { id: 'quick-print', title: 'Quick Print (Skip Preview)', desc: 'Print directly using saved printer preferences', key: '' },
       { id: 'snapshot', title: 'Capture Snapshot (PNG)', desc: 'Save a screenshot of the current screen to Exports', key: '' },
-      { id: 'newwin:/clinic', title: 'New Clinic Window (Dual Monitor)', desc: 'Open a second independent Clinic Desk window', key: '' },
-      { id: 'newwin:/admin', title: 'New Admin Window (Dual Monitor)', desc: 'Open a second independent Admin window', key: '' },
       { id: 'toggle-pin', title: 'Toggle Always on Top (Pin Window)', desc: 'Keep this window floating above other apps', key: 'Ctrl+Shift+T' },
-      { id: 'toggle-comfort', title: 'Toggle Eye-Comfort Mode', desc: 'Soft warm dim overlay for evening clinic shifts', key: '' },
+      { id: 'toggle-comfort', title: 'Toggle Eye-Comfort Mode', desc: 'Soft warm dim overlay for evening shifts', key: '' },
       { id: 'backup', title: 'Backup Local Data Now', desc: 'Save a timestamped backup JSON snapshot', key: '' },
       { id: 'exports', title: 'Open Exports Folder', desc: 'Browse dated PDF, Word, CSV & PNG exports', key: '' },
       { id: 'backups', title: 'Open Backups Folder', desc: 'Browse local backup snapshots & logs', key: '' },
-      { id: 'lock', title: 'Lock Screen Now', desc: 'Protect patient charts for reception privacy', key: 'Ctrl+L' },
+      { id: 'lock', title: 'Lock Screen Now', desc: 'Protect this workspace for privacy', key: 'Ctrl+L' },
       { id: 'diag', title: 'Connection Check & Diagnostics', desc: 'Test live server reachability & latency', key: '' },
-      { id: 'updates', title: 'Check for App Updates', desc: 'Check GitHub Releases for a newer desktop version', key: '' },
+      { id: 'updates', title: 'Check for App Updates', desc: 'Check GitHub Releases for the latest version', key: '' },
       { id: 'about', title: 'About This Application', desc: 'Version info, features, shortcuts & diagnostics', key: '' },
     ];
 
@@ -244,7 +240,23 @@
     });
 
     window.paletteApi.getState().then((st) => {
-      const parts = ['v' + st.version];
+      if (st.shortName) {
+        COMMANDS[0] = {
+          id: 'portal-home',
+          title: 'Open ' + st.shortName,
+          desc: st.commandDesc || 'Return to this standalone application portal',
+          key: st.focusShortcutLabel || '',
+        };
+        COMMANDS[1] = {
+          id: 'new-window',
+          title: 'New ' + st.shortName + ' Window (Dual Monitor)',
+          desc: 'Open a second independent ' + st.shortName + ' window',
+          key: '',
+        };
+      }
+      filtered = [...COMMANDS];
+      render();
+      const parts = [st.shortName || 'Desktop', 'v' + st.version];
       if (st.alwaysOnTop) parts.push('Pinned');
       if (st.eyeComfort) parts.push('Eye-Comfort On');
       stateLabel.textContent = parts.join(' · ');

@@ -1,0 +1,20 @@
+{
+  "key": "clinic",
+  "appId": "com.kamatchinalamphysiocare.clinic",
+  "productName": "Kamatchi Nalam Clinic Portal",
+  "shortName": "Clinic Portal",
+  "portalPath": "/clinic",
+  "fileSlug": "KamatchiNalam-ClinicPortal",
+  "npmName": "kamatchi-nalam-clinic-portal",
+  "userDataFolder": "KamatchiNalam-ClinicPortal",
+  "partition": "persist:kamatchi-clinic",
+  "exportsFolder": "KamatchiNalam-Clinic-Exports",
+  "backupsFolder": "KamatchiNalam-Clinic-Backups",
+  "focusShortcut": "CommandOrControl+Shift+C",
+  "focusShortcutLabel": "Ctrl+Shift+C",
+  "tagline": "Standalone Clinic Desk Desktop App",
+  "description": "Standalone Windows Desktop Application for Kamatchi Nalam Clinic Desk Portal",
+  "aboutSummary": "This standalone Windows application is dedicated exclusively to the Kamatchi Nalam Clinic Desk Portal — patient registration, queue & walk-in slots, initial assessments, clinical notes, billing, and exports with real-time Firebase Firestore sync.",
+  "commandDesc": "Return to Clinic Desk queue, walk-ins, assessments & billing",
+  "blockedPaths": ["/admin", "/super-admin"]
+}

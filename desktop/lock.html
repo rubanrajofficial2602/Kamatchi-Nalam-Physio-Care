@@ -122,14 +122,14 @@
   </div>
   <div class="card" id="card">
     <img class="logo" src="assets/icon.png" alt="Logo" />
-    <h2>Reception Screen Locked</h2>
-    <p>Patient charts are hidden for privacy. Enter your clinic PIN to resume without losing unsaved work.</p>
+    <h2 id="lockTitle">Screen Locked</h2>
+    <p id="lockDesc">This workspace is hidden for privacy. Enter your PIN to resume without losing unsaved work.</p>
     <div id="err" class="err">Incorrect PIN. Please try again.</div>
     <form id="f">
       <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autofocus />
       <button type="submit">Unlock Workspace</button>
     </form>
-    <div class="hint">Shortcut: Press Ctrl+L anytime to lock the clinic desk.</div>
+    <div class="hint">Shortcut: Press Ctrl+L anytime to lock this application.</div>
   </div>
   <script>
     function updateClock() {
@@ -147,6 +147,19 @@
     }
     updateClock();
     setInterval(updateClock, 10000);
+
+    if (window.lockApi && window.lockApi.getProfile) {
+      window.lockApi.getProfile().then((prof) => {
+        if (!prof) return;
+        document.title = 'Locked — ' + prof.productName;
+        const t = document.getElementById('lockTitle');
+        const d = document.getElementById('lockDesc');
+        if (t && prof.shortName) t.textContent = prof.shortName + ' Locked';
+        if (d && prof.productName) {
+          d.textContent = prof.productName + ' is hidden for privacy. Enter your PIN to resume without losing unsaved work.';
+        }
+      }).catch(() => undefined);
+    }
 
     const form = document.getElementById('f');
     const card = document.getElementById('card');

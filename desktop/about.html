@@ -210,10 +210,10 @@
     <div class="hero">
       <img class="logo" src="assets/icon.png" alt="Logo" />
       <div>
-        <h1>Kamatchi Nalam Physio Care</h1>
-        <div class="tag">Official Windows Desktop Edition — Orthopedic &amp; Post-Fracture Clinic Platform</div>
+        <h1 id="appTitle">Kamatchi Nalam Physio Care</h1>
+        <div class="tag" id="appTagline">Standalone Windows Desktop Application</div>
         <div class="pill-row">
-          <span class="pill" id="verPill">Version 1.3.0</span>
+          <span class="pill" id="verPill">Version 1.4.0</span>
           <span class="pill" id="archPill">Windows</span>
           <span class="pill" id="statusPill">Checking connection...</span>
         </div>
@@ -231,10 +231,8 @@
         <div class="grid">
           <div class="card full">
             <div class="k">About This Application</div>
-            <div class="v">
-              Designed exclusively for <strong>Kamatchi Nalam Physio Care</strong> to unify the Public Website,
-              <strong>Clinic Desk Portal</strong>, <strong>Admin Portal</strong>, and <strong>Super Admin Portal</strong>
-              into one fast, secure, reception-friendly desktop workstation with real-time Firebase Firestore sync.
+            <div class="v" id="aboutSummary">
+              Standalone Windows desktop application with isolated local storage, separate exports &amp; backups, and real-time Firebase Firestore sync.
             </div>
           </div>
           <div class="card full">
@@ -245,7 +243,7 @@
             </div>
           </div>
           <div class="card">
-            <div class="k">Default Startup Portal</div>
+            <div class="k">Dedicated Portal Route</div>
             <div class="v mono" id="startPortal">—</div>
           </div>
           <div class="card">
@@ -282,16 +280,16 @@
         <div class="feature-list">
           <div class="feat"><strong>Dynamic Animated Splash</strong><span>Aurora motion, orbital logo ring &amp; live startup progress stages.</span></div>
           <div class="feat"><strong>Print Preview Studio</strong><span>Real PDF preview with paper size, margins, orientation, scale &amp; Save PDF.</span></div>
-          <div class="feat"><strong>Quick Command Palette</strong><span>Press Ctrl+K to search &amp; jump to any portal, tool, or folder instantly.</span></div>
-          <div class="feat"><strong>Dual-Monitor Windows</strong><span>Open Clinic, Admin &amp; Super Admin simultaneously across screens.</span></div>
-          <div class="feat"><strong>Always on Top Pin</strong><span>Keep your patient queue or schedule floating above other apps.</span></div>
-          <div class="feat"><strong>Eye-Comfort Mode</strong><span>Soft warm dim overlay for late-evening clinic shifts.</span></div>
-          <div class="feat"><strong>Reception PIN Lock</strong><span>Ctrl+L lock &amp; idle auto-lock with live clock &amp; scrypt-hashed PIN.</span></div>
-          <div class="feat"><strong>Snapshot Capture (PNG)</strong><span>Save an instant screenshot of any screen to dated Exports folder.</span></div>
-          <div class="feat"><strong>Auto-Organized Exports</strong><span>Every PDF/Word/CSV saves inside Documents\KamatchiNalam-Exports\.</span></div>
+          <div class="feat"><strong>Quick Command Palette</strong><span>Press Ctrl+K to search &amp; run tools, folders, and settings instantly.</span></div>
+          <div class="feat"><strong>Completely Isolated App</strong><span>Dedicated App ID, storage partition, session, exports &amp; backups.</span></div>
+          <div class="feat"><strong>Dual-Monitor Windows</strong><span>Open an extra independent window of this portal on a second screen.</span></div>
+          <div class="feat"><strong>Always on Top Pin</strong><span>Keep this window floating above other desktop apps.</span></div>
+          <div class="feat"><strong>Eye-Comfort Mode</strong><span>Soft warm dim overlay for late-evening shifts.</span></div>
+          <div class="feat"><strong>Privacy PIN Lock</strong><span>Ctrl+L lock &amp; idle auto-lock with live clock &amp; scrypt-hashed PIN.</span></div>
+          <div class="feat"><strong>Snapshot Capture (PNG)</strong><span>Save an instant screenshot of any screen to this app's Exports folder.</span></div>
           <div class="feat"><strong>Daily Local Auto-Backup</strong><span>Automatic JSON snapshots (latest 30 kept) with zero data loss.</span></div>
           <div class="feat"><strong>Hybrid Offline Recovery</strong><span>Auto-switches to backup URL on error &amp; shows reconnect options.</span></div>
-          <div class="feat"><strong>Smart Auto-Updater</strong><span>Checks GitHub Releases silently and updates with one click.</span></div>
+          <div class="feat"><strong>Safe Update Checks</strong><span>Checks GitHub Releases cleanly without overwriting with a different app.</span></div>
         </div>
       </div>
 
@@ -303,13 +301,10 @@
           <tbody>
             <tr><td>Open Quick Command Palette</td><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td></tr>
             <tr><td>Print Preview Studio (with Save PDF)</td><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
-            <tr><td>Global Quick Print Preview (Any App)</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></td></tr>
-            <tr><td>Switch to Clinic Desk Portal</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></td></tr>
-            <tr><td>Switch to Admin Portal</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd></td></tr>
-            <tr><td>Switch to Super Admin Portal</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td></tr>
+            <tr><td id="focusRowLabel">Bring This App to Front (Global)</td><td id="focusRowKey"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></td></tr>
             <tr><td>Toggle Always on Top (Pin Window)</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd></td></tr>
-            <tr><td>Lock Screen for Reception Privacy</td><td><kbd>Ctrl</kbd> + <kbd>L</kbd></td></tr>
-            <tr><td>Reload Live Portal Data</td><td><kbd>Ctrl</kbd> + <kbd>R</kbd></td></tr>
+            <tr><td>Lock Screen for Privacy</td><td><kbd>Ctrl</kbd> + <kbd>L</kbd></td></tr>
+            <tr><td>Reload Live Data</td><td><kbd>Ctrl</kbd> + <kbd>R</kbd></td></tr>
             <tr><td>Hard Reload (Clear Cache)</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd></td></tr>
           </tbody>
         </table>
@@ -361,6 +356,26 @@
 
     window.aboutApi.getInfo().then((info) => {
       latestInfo = info;
+      if (info.productName) {
+        document.title = 'About ' + info.productName;
+        document.getElementById('appTitle').textContent = info.productName;
+      }
+      if (info.tagline) {
+        document.getElementById('appTagline').textContent = info.tagline;
+      }
+      if (info.aboutSummary) {
+        document.getElementById('aboutSummary').textContent = info.aboutSummary;
+      }
+      if (info.focusShortcutLabel) {
+        const keyCell = document.getElementById('focusRowKey');
+        keyCell.innerHTML = '';
+        info.focusShortcutLabel.split('+').forEach((part, idx) => {
+          if (idx > 0) keyCell.appendChild(document.createTextNode(' + '));
+          const kbd = document.createElement('kbd');
+          kbd.textContent = part.trim();
+          keyCell.appendChild(kbd);
+        });
+      }
       document.getElementById('verPill').textContent = 'Version ' + info.version;
       document.getElementById('archPill').textContent = info.osLabel;
       document.getElementById('serverUrl').textContent = info.serverUrl;
@@ -386,11 +401,12 @@
     document.getElementById('copyBtn').addEventListener('click', async () => {
       if (!latestInfo) return;
       const summary = [
-        'Kamatchi Nalam Physio Care Desktop v' + latestInfo.version,
+        (latestInfo.productName || 'Kamatchi Nalam Desktop') + ' v' + latestInfo.version,
+        'App ID: ' + (latestInfo.appId || '—'),
         'OS: ' + latestInfo.osLabel,
         'Runtime: Electron ' + latestInfo.electron + ' / Chrome ' + latestInfo.chrome + ' / Node ' + latestInfo.node,
         'Server: ' + latestInfo.serverUrl,
-        'Startup Portal: ' + latestInfo.startPortal,
+        'Dedicated Portal: ' + latestInfo.startPortal,
         'Printers: ' + latestInfo.printerCount + ' (' + (latestInfo.defaultPrinter || 'System Default') + ')',
         'Last Backup: ' + (latestInfo.lastBackupIso || 'Never'),
         'Exports: ' + latestInfo.exportsRoot,

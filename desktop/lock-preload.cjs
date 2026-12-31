@@ -6,4 +6,5 @@ contextBridge.exposeInMainWorld('lockApi', {
   clearPin: () => ipcRenderer.invoke('lock:clear-pin'),
   closePinDialog: () => ipcRenderer.send('lock:close-pin-dialog'),
   hasPin: () => ipcRenderer.invoke('lock:has-pin'),
+  getProfile: () => ipcRenderer.invoke('desktop:get-profile'),
 });

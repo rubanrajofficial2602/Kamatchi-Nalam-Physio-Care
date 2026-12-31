@@ -317,7 +317,7 @@
   <div class="stage">
     <div class="topbar">
       <span id="greeting">Welcome back</span>
-      <span class="badge"><span class="dot"></span>DESKTOP <span id="ver">v1.3.0</span></span>
+      <span class="badge"><span class="dot"></span>DESKTOP <span id="ver">v1.4.0</span></span>
     </div>
 
     <div class="center">
@@ -327,8 +327,8 @@
         <div class="ring-inner"></div>
         <img class="logo" src="assets/icon.png" alt="Kamatchi Nalam Physio Care" />
       </div>
-      <h1>Kamatchi Nalam Physio Care</h1>
-      <div class="subtitle">Clinic · Admin · Super Admin Studio</div>
+      <h1 id="appTitle">Kamatchi Nalam Physio Care</h1>
+      <div class="subtitle" id="appSubtitle">Standalone Desktop Application</div>
       <svg class="wave-wrap" viewBox="0 0 220 22" fill="none" aria-hidden="true">
         <path
           class="wave-line"
@@ -348,8 +348,8 @@
       </div>
       <div class="track"><div class="fill" id="fill"></div></div>
       <div class="meta">
-        <span>Evidence-Led Orthopedic Physiotherapy</span>
-        <span>Press Ctrl+K after launch for Quick Commands</span>
+        <span>Isolated Standalone Edition</span>
+        <span id="shortcutHint">Press Ctrl+K after launch for Quick Commands</span>
       </div>
     </div>
   </div>
@@ -366,6 +366,9 @@
       const pctEl = document.getElementById('pct');
       const fillEl = document.getElementById('fill');
       const verEl = document.getElementById('ver');
+      const titleEl = document.getElementById('appTitle');
+      const subEl = document.getElementById('appSubtitle');
+      const hintEl = document.getElementById('shortcutHint');
 
       function apply(pct, text) {
         const clamped = Math.max(8, Math.min(100, Number(pct) || 12));
@@ -378,16 +381,24 @@
         window.splashApi.onStatus((payload) => {
           if (!payload) return;
           if (payload.version && verEl) verEl.textContent = 'v' + payload.version;
+          if (payload.productName && titleEl) {
+            titleEl.textContent = payload.productName;
+            document.title = payload.productName;
+          }
+          if (payload.tagline && subEl) subEl.textContent = payload.tagline;
+          if (payload.focusShortcutLabel && hintEl) {
+            hintEl.textContent = 'Focus: ' + payload.focusShortcutLabel + ' · Commands: Ctrl+K';
+          }
           apply(payload.progress, payload.message);
         });
       }
 
       // Smooth fallback progression if main page loads slowly
       const stages = [
-        [24, 'Loading local security & privacy settings...'],
+        [24, 'Loading isolated security & privacy settings...'],
         [42, 'Checking printer drivers & export folders...'],
-        [64, 'Connecting to live clinic workspace...'],
-        [82, 'Preparing Clinic Desk & patient records...'],
+        [64, 'Connecting to live workspace server...'],
+        [82, 'Preparing standalone portal interface...'],
       ];
       let idx = 0;
       const timer = setInterval(() => {
