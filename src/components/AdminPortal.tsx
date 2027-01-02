@@ -1735,25 +1735,6 @@ export function AdminPortal({ cms, onCmsUpdated, onSwitchPortal }: AdminPortalPr
                   {authConfigured ? 'Sign In with Username & Password' : 'Claim Local Backup Password & Enter'}
                 </motion.button>
               )}
-
-              {onSwitchPortal && (
-                <div className="pt-2 border-t border-[#E5DDF5] flex items-center justify-between text-[11px] text-[#4D3F68]">
-                  <button
-                    type="button"
-                    onClick={() => onSwitchPortal('public')}
-                    className="hover:text-[#5B21B6] font-medium"
-                  >
-                    Nalam Patient Website
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSwitchPortal('clinic')}
-                    className="hover:text-[#5B21B6] font-medium"
-                  >
-                    Clinic Desk Portal
-                  </button>
-                </div>
-              )}
             </form>
           </motion.div>
         </main>
@@ -1833,24 +1814,6 @@ export function AdminPortal({ cms, onCmsUpdated, onSwitchPortal }: AdminPortalPr
         </nav>
 
         <div className="p-4 border-t border-white/10 space-y-2 shrink-0">
-          {onSwitchPortal && (
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => onSwitchPortal('public')}
-                className="px-2 py-1.5 text-[11px] font-medium text-purple-100 bg-white/10 hover:bg-white/15 rounded-lg transition-colors truncate"
-              >
-                Nalam Site
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchPortal('clinic')}
-                className="px-2 py-1.5 text-[11px] font-medium text-purple-100 bg-white/10 hover:bg-white/15 rounded-lg transition-colors truncate"
-              >
-                Clinic Desk
-              </button>
-            </div>
-          )}
           <button
             type="button"
             onClick={() => {

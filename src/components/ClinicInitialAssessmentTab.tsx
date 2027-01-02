@@ -3,17 +3,21 @@ import {
   Activity,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   Download,
   ExternalLink,
   FileEdit,
   FileText,
   FileUp,
   Loader2,
+  Mail,
+  MessageCircle,
   Mic,
   MicOff,
   Plus,
   Printer,
   Search,
+  Share2,
   Sparkles,
   Stethoscope,
   Trash2,
@@ -33,6 +37,10 @@ import {
   writeLocalDeskBackup,
 } from '../lib/clinicFirestoreSync';
 import {
+  ALL_ASSESSMENT_SECTIONS,
+  ASSESSMENT_SECTION_META,
+  AssessmentSectionKey,
+  buildAssessmentPlainText,
   ClinicHeaderMeta,
   exportAllInitialAssessments,
   exportInitialAssessment,
@@ -55,6 +63,16 @@ import {
   normalizePostureAnalysis,
   PostureAnalysisPanel,
 } from './PostureAnalysisPanel';
+import {
+  emptyPalpationDiagrams,
+  emptyStructuredExam,
+  INTENSITY_DESCRIPTION_OPTIONS,
+  LocalInspectionStructuredSection,
+  MyotomeAndStructuredExamPanel,
+  normalizePalpationDiagrams,
+  normalizeStructuredExam,
+  PalpationTriggerDiagramsPanel,
+} from './AssessmentPalpationAndExam';
 
 interface ClinicInitialAssessmentTabProps {
   cms: ClinicCmsConfig;
@@ -123,6 +141,9 @@ function createBlankDraft(
     vitals: {
       bp: '',
       hr: '',
+      pulseRate: '',
+      respiratoryRate: '',
+      spo2: '',
       temp: '',
       weightKg: '',
       heightCm: '',
@@ -154,8 +175,10 @@ function createBlankDraft(
     attitudeOfLimb: '',
     breathingPattern: '',
     localInspectionFlags: [],
+    localInspectionDetails: [],
     localInspectionNotes: '',
     palpationFlags: [],
+    palpationDiagrams: emptyPalpationDiagrams(),
     palpationNotes: '',
     examination: {
       movementExam: '',
@@ -168,6 +191,7 @@ function createBlankDraft(
       lungAuscultation: '',
       functionalEvaluation: '',
       postureAnalysis: emptyPostureAnalysis(),
+      structuredExam: emptyStructuredExam(),
     },
     investigation: '',
     postOpComplications: '',
@@ -222,6 +246,10 @@ export function ClinicInitialAssessmentTab({
   const [previewPdf, setPreviewPdf] = useState<InitialAssessmentPdfDoc | null>(null);
   const [printableAssessment, setPrintableAssessment] =
     useState<InitialAssessmentRecord | null>(null);
+  const [selectedSections, setSelectedSections] = useState<AssessmentSectionKey[]>(
+    ALL_ASSESSMENT_SECTIONS
+  );
+  const [customIntensityMode, setCustomIntensityMode] = useState(false);
   const [confirmDeleteItem, setConfirmDeleteItem] =
     useState<InitialAssessmentRecord | null>(null);
 
@@ -371,13 +399,77 @@ export function ClinicInitialAssessmentTab({
 
   const triggerAssessmentDownload = (
     rec: InitialAssessmentRecord,
-    format: InitialAssessmentExportFormat
+    format: InitialAssessmentExportFormat,
+    sections: AssessmentSectionKey[] = ALL_ASSESSMENT_SECTIONS
   ) => {
-    exportInitialAssessment(rec, format, clinicHeaderMeta);
+    exportInitialAssessment(rec, format, clinicHeaderMeta, sections);
+    const label =
+      sections.length === ALL_ASSESSMENT_SECTIONS.length
+        ? 'all sections'
+        : `${sections.length} selected section${sections.length === 1 ? '' : 's'}`;
     onNotify(
       'ok',
-      `Downloaded ${rec.assessmentCode} (${rec.patientName || 'Patient'}) as ${format.toUpperCase()}.`
+      `Downloaded ${rec.assessmentCode} (${label}) as ${format.toUpperCase()}.`
     );
+  };
+
+  const toggleSection = (key: AssessmentSectionKey) => {
+    setSelectedSections((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const hasSection = (key: AssessmentSectionKey) => selectedSections.includes(key);
+
+  const openPrintShareModal = (rec: InitialAssessmentRecord) => {
+    setSelectedSections(ALL_ASSESSMENT_SECTIONS);
+    setPrintableAssessment(rec);
+  };
+
+  const handleShareSelected = async (
+    rec: InitialAssessmentRecord,
+    channel: 'copy' | 'whatsapp' | 'email' | 'native'
+  ) => {
+    if (selectedSections.length === 0) {
+      onNotify('err', 'Please select at least one section to share.');
+      return;
+    }
+    const text = buildAssessmentPlainText(rec, clinicHeaderMeta, selectedSections);
+    if (channel === 'copy') {
+      try {
+        await navigator.clipboard.writeText(text);
+        onNotify('ok', `Copied ${selectedSections.length} selected section(s) to clipboard.`);
+      } catch {
+        onNotify('err', 'Clipboard access was blocked by the browser.');
+      }
+      return;
+    }
+    if (channel === 'whatsapp') {
+      const digits = (rec.patientPhone || '').replace(/\D+/g, '');
+      const phoneParam = digits.length === 10 ? `91${digits}` : digits;
+      const url = phoneParam
+        ? `https://wa.me/${phoneParam}?text=${encodeURIComponent(text)}`
+        : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (channel === 'email') {
+      const subject = `${rec.assessmentType} - ${rec.patientName} (${rec.assessmentCode})`;
+      window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+      return;
+    }
+    if (channel === 'native' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${rec.assessmentCode} - ${rec.patientName}`,
+          text,
+        });
+      } catch {
+        // user cancelled
+      }
+    } else {
+      await handleShareSelected(rec, 'copy');
+    }
   };
 
   const filteredPatients = useMemo(() => {
@@ -627,7 +719,17 @@ export function ClinicInitialAssessmentTab({
       referredBy: rec.referredBy,
       dateOfReference: rec.dateOfReference,
       provisionalDiagnosis: rec.provisionalDiagnosis,
-      vitals: { ...rec.vitals },
+      vitals: {
+        bp: rec.vitals?.bp || '',
+        hr: rec.vitals?.hr || '',
+        pulseRate: rec.vitals?.pulseRate || '',
+        respiratoryRate: rec.vitals?.respiratoryRate || '',
+        spo2: rec.vitals?.spo2 || '',
+        temp: rec.vitals?.temp || '',
+        weightKg: rec.vitals?.weightKg || '',
+        heightCm: rec.vitals?.heightCm || '',
+        bmi: rec.vitals?.bmi || '',
+      },
       chiefComplaints: rec.chiefComplaints,
       consciousnessLevel: rec.consciousnessLevel,
       traumaType: rec.traumaType,
@@ -645,12 +747,17 @@ export function ClinicInitialAssessmentTab({
       attitudeOfLimb: rec.attitudeOfLimb,
       breathingPattern: rec.breathingPattern,
       localInspectionFlags: [...rec.localInspectionFlags],
+      localInspectionDetails: Array.isArray(rec.localInspectionDetails)
+        ? rec.localInspectionDetails.map((d) => ({ ...d }))
+        : [],
       localInspectionNotes: rec.localInspectionNotes,
       palpationFlags: [...rec.palpationFlags],
+      palpationDiagrams: normalizePalpationDiagrams(rec.palpationDiagrams),
       palpationNotes: rec.palpationNotes,
       examination: {
         ...rec.examination,
         postureAnalysis: normalizePostureAnalysis(rec.examination?.postureAnalysis),
+        structuredExam: normalizeStructuredExam(rec.examination?.structuredExam),
       },
       investigation: rec.investigation,
       postOpComplications: rec.postOpComplications,
@@ -1182,7 +1289,7 @@ export function ClinicInitialAssessmentTab({
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#5B21B6] mb-2">
                 Vitals (Auto-computes BMI from Weight &amp; Height)
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-2.5 text-xs">
                 <div>
                   <label className="block font-semibold mb-1">BP (mmHg)</label>
                   <input
@@ -1194,12 +1301,32 @@ export function ClinicInitialAssessmentTab({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">HR (/M)</label>
+                  <label className="block font-semibold mb-1">Pulse Rate</label>
                   <input
                     type="text"
-                    value={form.vitals.hr}
-                    onChange={(e) => updateVital('hr', e.target.value)}
-                    placeholder="76"
+                    value={form.vitals.pulseRate || ''}
+                    onChange={(e) => updateVital('pulseRate', e.target.value)}
+                    placeholder="72 bpm"
+                    className="w-full px-2.5 py-1.5 font-mono bg-white border border-[#E5DDF5] rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Resp. Rate</label>
+                  <input
+                    type="text"
+                    value={form.vitals.respiratoryRate || ''}
+                    onChange={(e) => updateVital('respiratoryRate', e.target.value)}
+                    placeholder="16 /min"
+                    className="w-full px-2.5 py-1.5 font-mono bg-white border border-[#E5DDF5] rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">SpO2 (%)</label>
+                  <input
+                    type="text"
+                    value={form.vitals.spo2 || ''}
+                    onChange={(e) => updateVital('spo2', e.target.value)}
+                    placeholder="98%"
                     className="w-full px-2.5 py-1.5 font-mono bg-white border border-[#E5DDF5] rounded-lg"
                   />
                 </div>
@@ -1373,7 +1500,6 @@ export function ClinicInitialAssessmentTab({
                   ['aggravatingFactors', '6. Aggravating Factors (AF)', 'Climbing stairs, prolonged sitting...'],
                   ['relievingFactors', '7. Relieving Factors (RF)', 'Rest, ice/heat application, elevation...'],
                   ['pattern', '8. Pattern', 'Morning stiffness / Continuous / Intermittent'],
-                  ['intensity', '9. Intensity Description', 'Mild / Moderate / Severe on weight bearing'],
                 ] as [keyof InitialAssessmentRecord['painHistory'], string, string][]
               ).map(([field, label, placeholder]) => (
                 <div key={field}>
@@ -1392,6 +1518,67 @@ export function ClinicInitialAssessmentTab({
                   />
                 </div>
               ))}
+              <div>
+                <label className="block font-semibold text-[#23084E] mb-1">
+                  9. Intensity Description
+                </label>
+                <select
+                  value={
+                    customIntensityMode ||
+                    (form.painHistory.intensity &&
+                      !INTENSITY_DESCRIPTION_OPTIONS.includes(form.painHistory.intensity))
+                      ? 'Other'
+                      : form.painHistory.intensity
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'Other') {
+                      setCustomIntensityMode(true);
+                      setForm((p) => ({
+                        ...p,
+                        painHistory: {
+                          ...p.painHistory,
+                          intensity: INTENSITY_DESCRIPTION_OPTIONS.includes(
+                            p.painHistory.intensity
+                          )
+                            ? ''
+                            : p.painHistory.intensity,
+                        },
+                      }));
+                    } else {
+                      setCustomIntensityMode(false);
+                      setForm((p) => ({
+                        ...p,
+                        painHistory: { ...p.painHistory, intensity: v },
+                      }));
+                    }
+                  }}
+                  className="w-full px-3 py-2 bg-[#FAF8FF] border border-[#E5DDF5] rounded-xl"
+                >
+                  <option value="">Select Intensity Description...</option>
+                  {INTENSITY_DESCRIPTION_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+                {(customIntensityMode ||
+                  (form.painHistory.intensity &&
+                    !INTENSITY_DESCRIPTION_OPTIONS.includes(form.painHistory.intensity))) && (
+                  <input
+                    type="text"
+                    value={form.painHistory.intensity}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        painHistory: { ...p.painHistory, intensity: e.target.value },
+                      }))
+                    }
+                    placeholder="Type custom intensity description..."
+                    className="mt-1.5 w-full px-3 py-1.5 bg-white border border-[#C4B5FD] rounded-xl"
+                  />
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-[#FAF8FF] border border-[#E5DDF5] rounded-xl p-4">
@@ -1564,41 +1751,24 @@ export function ClinicInitialAssessmentTab({
               }
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-              <div className="bg-[#FAF8FF] border border-[#E5DDF5] rounded-xl p-3.5 space-y-2.5">
-                <div className="font-bold text-[#23084E]">Local Inspection Findings</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {LOCAL_INSPECTION_OPTIONS.map((opt) => {
-                    const checked = form.localInspectionFlags.includes(opt);
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => toggleFlag('localInspectionFlags', opt)}
-                        className={`px-2.5 py-1.5 rounded-lg border font-medium transition-colors ${
-                          checked
-                            ? 'bg-[#5B21B6] text-white border-[#5B21B6]'
-                            : 'bg-white text-[#23084E] border-[#E5DDF5]'
-                        }`}
-                      >
-                        {checked ? '✓ ' : ''}
-                        {opt}
-                      </button>
-                    );
-                  })}
-                </div>
-                <input
-                  type="text"
-                  value={form.localInspectionNotes}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, localInspectionNotes: e.target.value }))
+            <div className="space-y-4 text-xs">
+              <div className="bg-[#FAF8FF] border border-[#E5DDF5] rounded-xl p-3.5">
+                <LocalInspectionStructuredSection
+                  flags={form.localInspectionFlags}
+                  allFlags={LOCAL_INSPECTION_OPTIONS}
+                  onToggleFlag={(opt) => toggleFlag('localInspectionFlags', opt)}
+                  details={form.localInspectionDetails || []}
+                  onChangeDetails={(localInspectionDetails) =>
+                    setForm((p) => ({ ...p, localInspectionDetails }))
                   }
-                  placeholder="Additional local inspection details (site/grade)..."
-                  className="w-full px-3 py-2 bg-white border border-[#E5DDF5] rounded-lg"
+                  notes={form.localInspectionNotes}
+                  onChangeNotes={(localInspectionNotes) =>
+                    setForm((p) => ({ ...p, localInspectionNotes }))
+                  }
                 />
               </div>
 
-              <div className="bg-[#FAF8FF] border border-[#E5DDF5] rounded-xl p-3.5 space-y-2.5">
+              <div className="bg-[#FAF8FF] border border-[#E5DDF5] rounded-xl p-3.5 space-y-3">
                 <div className="font-bold text-[#23084E]">Palpation Findings</div>
                 <div className="flex flex-wrap gap-1.5">
                   {PALPATION_OPTIONS.map((opt) => {
@@ -1629,11 +1799,17 @@ export function ClinicInitialAssessmentTab({
                   placeholder="Tenderness grade, local temperature, trigger point location..."
                   className="w-full px-3 py-2 bg-white border border-[#E5DDF5] rounded-lg"
                 />
+                <PalpationTriggerDiagramsPanel
+                  value={form.palpationDiagrams}
+                  onChange={(palpationDiagrams) =>
+                    setForm((p) => ({ ...p, palpationDiagrams }))
+                  }
+                />
               </div>
             </div>
           </div>
 
-          {/* Block E: 9-Point Examination */}
+          {/* Block E: 9-Point Examination + Myotome Chart & Structured Dropdowns */}
           <div className="space-y-3 pt-2 border-t border-[#F3EEFC]">
             <h3 className="font-display text-base font-bold text-[#23084E]">
               E. Detailed Physical Examination
@@ -1650,7 +1826,14 @@ export function ClinicInitialAssessmentTab({
                   ['girthMeasurement', 'Girth Measurement', 'Thigh/calf circumference comparison...'],
                   ['lungAuscultation', 'Lung Auscultation', 'Normal vesicular / Basal crepts...'],
                   ['functionalEvaluation', 'Functional Evaluation', 'Transfers, bed mobility, Berg/Barthel...'],
-                ] as [Exclude<keyof InitialAssessmentRecord['examination'], 'postureAnalysis'>, string, string][]
+                ] as [
+                  Exclude<
+                    keyof InitialAssessmentRecord['examination'],
+                    'postureAnalysis' | 'structuredExam'
+                  >,
+                  string,
+                  string,
+                ][]
               ).map(([field, label, placeholder]) => (
                 <div key={field}>
                   <label className="block font-semibold text-[#23084E] mb-1">{label}</label>
@@ -1669,6 +1852,15 @@ export function ClinicInitialAssessmentTab({
                 </div>
               ))}
             </div>
+            <MyotomeAndStructuredExamPanel
+              value={form.examination.structuredExam}
+              onChange={(structuredExam) =>
+                setForm((p) => ({
+                  ...p,
+                  examination: { ...p.examination, structuredExam },
+                }))
+              }
+            />
           </div>
 
           {/* Block F: Investigation, Complications, Management & Sign-Off */}
@@ -1838,11 +2030,11 @@ export function ClinicInitialAssessmentTab({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setPrintableAssessment(buildDraftPreviewRecord())}
+                  onClick={() => openPrintShareModal(buildDraftPreviewRecord())}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FAF8FF] border border-[#E5DDF5] hover:border-[#5B21B6] text-[11px] font-semibold text-[#23084E]"
                 >
                   <Printer className="w-3.5 h-3.5 text-[#5B21B6]" />
-                  Print Preview
+                  Print / Share Selected
                 </button>
                 {(
                   [
@@ -2014,11 +2206,11 @@ export function ClinicInitialAssessmentTab({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setPrintableAssessment(rec)}
+                        onClick={() => openPrintShareModal(rec)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#E5DDF5] hover:border-[#5B21B6] font-semibold text-[#23084E]"
                       >
                         <Printer className="w-3.5 h-3.5 text-[#5B21B6]" />
-                        Print Sheet
+                        Print / Share
                       </button>
                       <button
                         type="button"
@@ -2117,6 +2309,62 @@ export function ClinicInitialAssessmentTab({
       {printableAssessment && (
         <div className="printable-modal fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto">
           <div className="max-w-4xl w-full space-y-3 my-4 print:my-0 print:max-w-none">
+            {/* Interactive Section Selector (hidden during print) */}
+            <div className="no-print bg-white border border-[#D5C7F2] rounded-2xl p-4 shadow-lg space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-[#23084E]">
+                    Select Content to Print, Share or Download
+                  </div>
+                  <div className="text-[11px] text-[#4D3F68]">
+                    Tick the sections you want included. Use Select All for the full assessment sheet.
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded bg-[#FAF8FF] border border-[#E5DDF5] font-mono text-[10px] font-bold text-[#5B21B6]">
+                    {selectedSections.length}/{ALL_ASSESSMENT_SECTIONS.length} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSections(ALL_ASSESSMENT_SECTIONS)}
+                    className="px-2.5 py-1 rounded-lg bg-[#5B21B6] text-white text-[10.5px] font-bold hover:bg-[#4C1D95]"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSections([])}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#E5DDF5] text-[#23084E] text-[10.5px] font-semibold hover:border-[#5B21B6]"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">
+                {ASSESSMENT_SECTION_META.map((sec) => {
+                  const checked = hasSection(sec.key);
+                  return (
+                    <label
+                      key={sec.key}
+                      className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${
+                        checked
+                          ? 'bg-[#F3EEFC] border-[#5B21B6] text-[#23084E]'
+                          : 'bg-white border-[#E5DDF5] text-[#6B5B87] hover:border-[#C4B5FD]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSection(sec.key)}
+                        className="accent-[#5B21B6] w-3.5 h-3.5 shrink-0"
+                      />
+                      <span className="truncate">{sec.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="printable-clinic-report bg-white border border-[#D5C7F2] rounded-2xl overflow-hidden shadow-xl print:border-0 print:rounded-none print:shadow-none text-[11px] leading-snug text-[#170F26]">
               {/* Official Clinic Letterhead */}
               <div className="bg-[#23084E] text-white px-6 py-4 print:px-5 print:py-3.5 border-b-4 border-[#5B21B6] print-avoid-break">
@@ -2147,7 +2395,14 @@ export function ClinicInitialAssessmentTab({
               </div>
 
               <div className="p-5 sm:p-6 print:p-4 space-y-3.5">
+                {selectedSections.length === 0 && (
+                  <div className="no-print p-6 text-center rounded-xl border border-dashed border-[#D5C7F2] text-xs text-[#6B5B87]">
+                    No sections selected. Tick one or more sections above (or click Select All) to preview, print, share, or download.
+                  </div>
+                )}
+
                 {/* 1. Patient Identification */}
+                {hasSection('identification') && (
                 <section className="print-avoid-break">
                   <div className="bg-[#F3EEFC] border border-[#D5C7F2] border-b-0 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#23084E]">
                     1. Patient Identification
@@ -2221,49 +2476,63 @@ export function ClinicInitialAssessmentTab({
                     </tbody>
                   </table>
                 </section>
+                )}
 
                 {/* 2. Vital Signs */}
+                {hasSection('vitals') && (
                 <section className="print-avoid-break">
                   <div className="bg-[#5B21B6] text-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider">
                     2. Vital Signs
                   </div>
-                  <table className="w-full border-collapse table-fixed text-center text-[10.5px]">
+                  <table className="w-full border-collapse table-fixed text-center text-[9.5px]">
                     <thead>
                       <tr className="bg-[#F3EEFC] text-[#23084E]">
-                        <th className="border border-[#D5C7F2] py-1 px-2 font-bold">BP (mmHg)</th>
-                        <th className="border border-[#D5C7F2] py-1 px-2 font-bold">HR (/min)</th>
-                        <th className="border border-[#D5C7F2] py-1 px-2 font-bold">Temp (°F)</th>
-                        <th className="border border-[#D5C7F2] py-1 px-2 font-bold">Weight (kg)</th>
-                        <th className="border border-[#D5C7F2] py-1 px-2 font-bold">Height (cm)</th>
-                        <th className="border border-[#D5C7F2] py-1 px-2 font-bold">BMI</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">BP</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">Pulse</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">RR</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">SpO2</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">Temp (°F)</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">Wt (kg)</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">Ht (cm)</th>
+                        <th className="border border-[#D5C7F2] py-1 px-1.5 font-bold">BMI</th>
                       </tr>
                     </thead>
                     <tbody className="font-mono">
                       <tr>
-                        <td className="border border-[#D5C7F2] py-1.5 px-2 font-semibold">
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-semibold">
                           {printableAssessment.vitals.bp || '—'}
                         </td>
-                        <td className="border border-[#D5C7F2] py-1.5 px-2 font-semibold">
-                          {printableAssessment.vitals.hr || '—'}
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-semibold">
+                          {printableAssessment.vitals.pulseRate || '—'}
                         </td>
-                        <td className="border border-[#D5C7F2] py-1.5 px-2 font-semibold">
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-semibold">
+                          {printableAssessment.vitals.respiratoryRate || '—'}
+                        </td>
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-semibold">
+                          {printableAssessment.vitals.spo2
+                            ? `${printableAssessment.vitals.spo2}%`
+                            : '—'}
+                        </td>
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-semibold">
                           {printableAssessment.vitals.temp || '—'}
                         </td>
-                        <td className="border border-[#D5C7F2] py-1.5 px-2 font-semibold">
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-semibold">
                           {printableAssessment.vitals.weightKg || '—'}
                         </td>
-                        <td className="border border-[#D5C7F2] py-1.5 px-2 font-semibold">
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-semibold">
                           {printableAssessment.vitals.heightCm || '—'}
                         </td>
-                        <td className="border border-[#D5C7F2] py-1.5 px-2 font-bold text-[#5B21B6]">
+                        <td className="border border-[#D5C7F2] py-1.5 px-1.5 font-bold text-[#5B21B6]">
                           {printableAssessment.vitals.bmi || '—'}
                         </td>
                       </tr>
                     </tbody>
                   </table>
                 </section>
+                )}
 
                 {/* 3. Clinical History & Status */}
+                {hasSection('clinicalHistory') && (
                 <section className="print-avoid-break">
                   <div className="bg-[#F3EEFC] border border-[#D5C7F2] border-b-0 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#23084E]">
                     3. Clinical History &amp; Functional Status
@@ -2319,8 +2588,10 @@ export function ClinicInitialAssessmentTab({
                     </tbody>
                   </table>
                 </section>
+                )}
 
                 {/* 4. Pain History & 0-10 NRS */}
+                {hasSection('painHistory') && (
                 <section className="print-avoid-break">
                   <div className="bg-[#F3EEFC] border border-[#D5C7F2] border-b-0 px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-[#23084E]">
                     <span>4. Pain History &amp; Rating</span>
@@ -2398,12 +2669,15 @@ export function ClinicInitialAssessmentTab({
                     </tbody>
                   </table>
                 </section>
+                )}
 
                 {/* Optional Recorded Pain Diagram & VAS Sheet */}
-                {printableAssessment.painHistory.painDiagram &&
+                {hasSection('painDiagram') &&
+                  printableAssessment.painHistory.painDiagram &&
                   ((printableAssessment.painHistory.painDiagram.marks?.length || 0) > 0 ||
                     (printableAssessment.painHistory.painDiagram.arrows?.length || 0) > 0 ||
                     (printableAssessment.painHistory.painDiagram.pins?.length || 0) > 0 ||
+                    (printableAssessment.painHistory.painDiagram.freehand?.length || 0) > 0 ||
                     (printableAssessment.painHistory.painDiagram.vasLines || []).some(
                       (v) => v.value !== null
                     )) && (
@@ -2416,6 +2690,7 @@ export function ClinicInitialAssessmentTab({
                   )}
 
                 {/* 5. Observation, Inspection & Palpation */}
+                {hasSection('observation') && (
                 <section className="print-avoid-break">
                   <div className="bg-[#F3EEFC] border border-[#D5C7F2] border-b-0 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#23084E]">
                     5. Observation, Inspection &amp; Palpation
@@ -2459,14 +2734,17 @@ export function ClinicInitialAssessmentTab({
                         </td>
                       </tr>
                       <tr>
-                        <th className="border border-[#D5C7F2] bg-[#FAF8FF] px-2.5 py-1.5 text-left font-bold text-[#23084E]">
+                        <th className="border border-[#D5C7F2] bg-[#FAF8FF] px-2.5 py-1.5 text-left font-bold text-[#23084E] align-top">
                           Local Inspection
                         </th>
                         <td colSpan={3} className="border border-[#D5C7F2] px-2.5 py-1.5">
-                          {printableAssessment.localInspectionFlags.join(', ') || 'None noted'}
-                          {printableAssessment.localInspectionNotes
-                            ? ` — ${printableAssessment.localInspectionNotes}`
-                            : ''}
+                          <LocalInspectionStructuredSection
+                            flags={printableAssessment.localInspectionFlags}
+                            allFlags={LOCAL_INSPECTION_OPTIONS}
+                            details={printableAssessment.localInspectionDetails || []}
+                            notes={printableAssessment.localInspectionNotes}
+                            readOnly
+                          />
                         </td>
                       </tr>
                       <tr>
@@ -2483,13 +2761,16 @@ export function ClinicInitialAssessmentTab({
                     </tbody>
                   </table>
                 </section>
+                )}
 
                 {/* Optional Recorded Posture Analysis Sheet */}
-                {printableAssessment.examination.postureAnalysis &&
+                {hasSection('postureAnalysis') &&
+                  printableAssessment.examination.postureAnalysis &&
                   ((printableAssessment.examination.postureAnalysis.findings?.length || 0) > 0 ||
                     Boolean(printableAssessment.examination.postureAnalysis.notes?.trim()) ||
                     (printableAssessment.examination.postureAnalysis.marks?.length || 0) > 0 ||
-                    (printableAssessment.examination.postureAnalysis.lines?.length || 0) > 0) && (
+                    (printableAssessment.examination.postureAnalysis.lines?.length || 0) > 0 ||
+                    (printableAssessment.examination.postureAnalysis.freehand?.length || 0) > 0) && (
                     <div className="print-avoid-break">
                       <PostureAnalysisPanel
                         value={printableAssessment.examination.postureAnalysis}
@@ -2498,7 +2779,19 @@ export function ClinicInitialAssessmentTab({
                     </div>
                   )}
 
+                {/* Optional Palpation Trigger Point Diagrams */}
+                {hasSection('palpationDiagrams') &&
+                  printableAssessment.palpationDiagrams && (
+                    <div className="print-avoid-break">
+                      <PalpationTriggerDiagramsPanel
+                        value={printableAssessment.palpationDiagrams}
+                        readOnly
+                      />
+                    </div>
+                  )}
+
                 {/* 6. 9-Point Physical Examination */}
+                {hasSection('examination') && (
                 <section className="print-avoid-break">
                   <div className="bg-[#F3EEFC] border border-[#D5C7F2] border-b-0 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#23084E]">
                     6. Detailed Physical Examination
@@ -2572,8 +2865,21 @@ export function ClinicInitialAssessmentTab({
                     </tbody>
                   </table>
                 </section>
+                )}
+
+                {/* Myotome Chart & Structured Detailed Exam Findings */}
+                {hasSection('myotomeAndStructured') &&
+                  printableAssessment.examination.structuredExam && (
+                    <div className="print-avoid-break">
+                      <MyotomeAndStructuredExamPanel
+                        value={printableAssessment.examination.structuredExam}
+                        readOnly
+                      />
+                    </div>
+                  )}
 
                 {/* 7. Investigation, Management & Prognosis */}
+                {hasSection('management') && (
                 <section className="print-avoid-break">
                   <div className="bg-[#5B21B6] text-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider">
                     7. Investigation, Physiotherapy Management &amp; Prognosis
@@ -2631,8 +2937,10 @@ export function ClinicInitialAssessmentTab({
                     </tbody>
                   </table>
                 </section>
+                )}
 
                 {/* 8. Clinician Sign-Off */}
+                {hasSection('signOff') && (
                 <section className="print-avoid-break pt-1">
                   <div className="bg-[#F3EEFC] border border-[#D5C7F2] border-b-0 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#23084E]">
                     8. Clinician Authorization &amp; Sign-Off
@@ -2666,6 +2974,7 @@ export function ClinicInitialAssessmentTab({
                     </div>
                   </div>
                 </section>
+                )}
 
                 {/* Subtle Confidential Footer */}
                 <div className="pt-2 border-t border-[#E5DDF5] flex items-center justify-between gap-2 text-[9.5px] text-[#6B5B87]">
@@ -2678,50 +2987,104 @@ export function ClinicInitialAssessmentTab({
               </div>
             </div>
 
-            <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-white/95 border border-[#E5DDF5] rounded-xl p-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-bold text-[#23084E] mr-1">
-                  Download All Formats:
-                </span>
-                {(
-                  [
-                    ['pdf', 'PDF'],
-                    ['doc', 'Word (.doc)'],
-                    ['xls', 'Excel (.xls)'],
-                    ['csv', 'CSV'],
-                    ['html', 'HTML'],
-                    ['txt', 'TXT'],
-                    ['json', 'JSON'],
-                  ] as [InitialAssessmentExportFormat, string][]
-                ).map(([fmt, label]) => (
+            <div className="no-print bg-white/95 border border-[#E5DDF5] rounded-xl p-3 space-y-2.5">
+              {/* Share Selected Channels */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F3EEFC]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-[#23084E] mr-1">
+                    Share Selected:
+                  </span>
                   <button
-                    key={fmt}
                     type="button"
-                    onClick={() => triggerAssessmentDownload(printableAssessment, fmt)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F3EEFC] hover:bg-[#E5DDF5] text-[#5B21B6] text-[11px] font-semibold"
+                    onClick={() => void handleShareSelected(printableAssessment, 'whatsapp')}
+                    disabled={selectedSections.length === 0}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[11px] font-semibold"
                   >
-                    <Download className="w-3 h-3" />
-                    {label}
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    WhatsApp
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => void handleShareSelected(printableAssessment, 'email')}
+                    disabled={selectedSections.length === 0}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#23084E] hover:bg-[#311268] disabled:opacity-40 text-white text-[11px] font-semibold"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    Email
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleShareSelected(printableAssessment, 'copy')}
+                    disabled={selectedSections.length === 0}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FAF8FF] border border-[#E5DDF5] hover:border-[#5B21B6] disabled:opacity-40 text-[#23084E] text-[11px] font-semibold"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-[#5B21B6]" />
+                    Copy Text
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleShareSelected(printableAssessment, 'native')}
+                    disabled={selectedSections.length === 0}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FAF8FF] border border-[#E5DDF5] hover:border-[#5B21B6] disabled:opacity-40 text-[#23084E] text-[11px] font-semibold"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-[#5B21B6]" />
+                    Share
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={() => setPrintableAssessment(null)}
-                  className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-white border border-[#E5DDF5] text-[#23084E] text-xs font-semibold"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B21B6] text-white text-xs font-semibold"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Print Official Sheet
-                </button>
+
+              {/* Download Selected Formats + Print */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-[#23084E] mr-1">
+                    Download Selected:
+                  </span>
+                  {(
+                    [
+                      ['pdf', 'PDF'],
+                      ['doc', 'Word (.doc)'],
+                      ['xls', 'Excel (.xls)'],
+                      ['csv', 'CSV'],
+                      ['html', 'HTML'],
+                      ['txt', 'TXT'],
+                      ['json', 'JSON'],
+                    ] as [InitialAssessmentExportFormat, string][]
+                  ).map(([fmt, label]) => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      disabled={selectedSections.length === 0}
+                      onClick={() =>
+                        triggerAssessmentDownload(printableAssessment, fmt, selectedSections)
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F3EEFC] hover:bg-[#E5DDF5] disabled:opacity-40 text-[#5B21B6] text-[11px] font-semibold"
+                    >
+                      <Download className="w-3 h-3" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setPrintableAssessment(null)}
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-white border border-[#E5DDF5] text-[#23084E] text-xs font-semibold"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedSections.length === 0}
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B21B6] disabled:opacity-40 text-white text-xs font-semibold"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    {selectedSections.length === ALL_ASSESSMENT_SECTIONS.length
+                      ? 'Print Official Sheet'
+                      : `Print Selected (${selectedSections.length})`}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

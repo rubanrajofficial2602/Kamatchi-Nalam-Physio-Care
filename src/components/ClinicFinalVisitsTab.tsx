@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { ClinicCmsConfig } from '../data/defaultCmsConfig';
+import { findLinkedPatientForRecord } from '../lib/patientHistory';
 import type { DeskBookingRecord, RegisteredPatient } from '../types/clinicDesk';
 
 interface ClinicFinalVisitsTabProps {
@@ -111,15 +112,6 @@ export function ClinicFinalVisitsTab({
         ),
     [bookings]
   );
-
-  const patientByPhone10 = useMemo(() => {
-    const map: Record<string, RegisteredPatient> = {};
-    for (const pt of patients) {
-      const k = pt.phone.replace(/\D+/g, '').slice(-10);
-      if (k.length >= 7) map[k] = pt;
-    }
-    return map;
-  }, [patients]);
 
   const serviceOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -604,10 +596,14 @@ export function ClinicFinalVisitsTab({
               </thead>
               <tbody className="divide-y divide-[#F0E9FB]">
                 {filteredVisits.map((b) => {
-                  const cleanPhone10 = b.patientPhone.replace(/\D+/g, '').slice(-10);
-                  const linkedPatient =
-                    (b.patientId && patients.find((p) => p.id === b.patientId)) ||
-                    (cleanPhone10.length >= 7 ? patientByPhone10[cleanPhone10] : undefined);
+                  const linkedPatient = findLinkedPatientForRecord(
+                    {
+                      patientId: b.patientId,
+                      patientPhone: b.patientPhone,
+                      patientName: b.patientName,
+                    },
+                    patients
+                  );
                   return (
                     <tr key={b.id} className="hover:bg-[#FAF8FF]/80 align-top">
                       <td className="py-3 pr-3 whitespace-nowrap">

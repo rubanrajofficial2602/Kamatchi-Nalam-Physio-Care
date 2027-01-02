@@ -342,11 +342,19 @@ export interface PainVasLine {
   value: number | null; // 0-100 mm
 }
 
+export interface DiagramStroke {
+  id: string;
+  color: string;
+  width: number;
+  points: string; // normalized 0-100 SVG polyline points "x,y x,y ..."
+}
+
 export interface PainDiagramData {
   marks: PainDiagramMark[];
   arrows: PainDiagramArrow[];
   pins: PainDiagramPin[];
   vasLines: PainVasLine[];
+  freehand?: DiagramStroke[];
 }
 
 export interface PostureDiagramMark {
@@ -371,6 +379,78 @@ export interface PostureAnalysisData {
   notes: string;
   marks: PostureDiagramMark[];
   lines: PostureAlignmentLine[];
+  freehand?: DiagramStroke[];
+}
+
+export interface LocalInspectionDetail {
+  id: string;
+  side: string;
+  muscle: string;
+  skinTexture: string;
+  skinTextureOther?: string;
+}
+
+export interface PalpationDiagramsData {
+  torsoStrokes: DiagramStroke[];
+  extremitiesStrokes: DiagramStroke[];
+  torsoNotes: string;
+  extremitiesNotes: string;
+}
+
+export interface MmtMuscleEntry {
+  id: string;
+  joint: string;
+  muscle: string;
+  muscleOther?: string;
+  side: string;
+  grade: string;
+  notes?: string;
+}
+
+export interface DetailedExamStructuredData {
+  endFeelJoint?: string;
+  endFeelJointOther?: string;
+  endFeel?: string;
+  endFeelOther?: string;
+  capsularPatterns?: string;
+  capsularPatternsOther?: string;
+  mmtMrcGrading?: string;
+  mmtNotes?: string;
+  mmtEntries?: MmtMuscleEntry[];
+  resistedMuscle?: string;
+  resistedMuscleOther?: string;
+  resistedPainQuality?: string;
+  resistedPainQualityOther?: string;
+  resistedStrength?: string;
+  resistedContractionType?: string;
+  jointMovements?: string;
+  jointMovementsOther?: string;
+  sensorySide?: string;
+  sensorySite?: string;
+  sensorySiteOther?: string;
+  sensorySuperficial?: string;
+  sensoryDeep?: string;
+  sensoryCombined?: string;
+  sensoryMrcGrading?: string;
+  reflexSide?: string;
+  reflexSite?: string;
+  reflexSiteOther?: string;
+  reflexSuperficial?: string;
+  reflexDeep?: string;
+  reflexClonus?: string;
+  reflexGrading?: string;
+  dermatomesMyotomes?: string;
+  dermatomesMyotomesOther?: string;
+  dermatomesMyotomesNotes?: string;
+  dermatomeStrokes?: DiagramStroke[];
+  dermatomeNotes?: string;
+  limbLengthApparent?: string;
+  limbLengthApparentCm?: string;
+  limbLengthTrue?: string;
+  limbLengthTrueCm?: string;
+  specialTests?: string;
+  myotomeStrokes?: DiagramStroke[];
+  myotomeNotes?: string;
 }
 
 export interface InitialAssessmentRecord {
@@ -391,6 +471,9 @@ export interface InitialAssessmentRecord {
   vitals: {
     bp: string;
     hr: string;
+    pulseRate?: string;
+    respiratoryRate?: string;
+    spo2?: string;
     temp: string;
     weightKg: string;
     heightCm: string;
@@ -422,8 +505,10 @@ export interface InitialAssessmentRecord {
   attitudeOfLimb: string;
   breathingPattern: string;
   localInspectionFlags: string[];
+  localInspectionDetails?: LocalInspectionDetail[];
   localInspectionNotes: string;
   palpationFlags: string[];
+  palpationDiagrams?: PalpationDiagramsData;
   palpationNotes: string;
   examination: {
     movementExam: string;
@@ -436,6 +521,7 @@ export interface InitialAssessmentRecord {
     lungAuscultation: string;
     functionalEvaluation: string;
     postureAnalysis?: PostureAnalysisData;
+    structuredExam?: DetailedExamStructuredData;
   };
   investigation: string;
   postOpComplications: string;

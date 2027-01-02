@@ -6,12 +6,16 @@ import {
   Eraser,
   MapPin,
   Minus,
+  Pencil,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import type { PostureAnalysisData } from '../types/clinicDesk';
+import type { DiagramStroke, PostureAnalysisData } from '../types/clinicDesk';
+import { FreehandSvgLayer, PencilControlsBar } from './AnnotatableDiagram';
 
 export const POSTURE_SHEET_IMAGE = '/assets/aistudio/image_baee6926.png';
+export const POSTURE_SHEET_TOP_IMAGE = '/assets/aistudio/image_565da800.png';
+export const POSTURE_SHEET_BOTTOM_IMAGE = '/assets/aistudio/image_6d2f1415.png';
 
 // Exact 18 posture findings from the attached << Posture analysis sheet >>
 export const POSTURE_GROUPS: {
@@ -70,6 +74,7 @@ export function emptyPostureAnalysis(): PostureAnalysisData {
     notes: '',
     marks: [],
     lines: [],
+    freehand: [],
   };
 }
 
@@ -85,6 +90,7 @@ export function normalizePostureAnalysis(
     notes: data.notes || '',
     marks: Array.isArray(data.marks) ? data.marks : [],
     lines: Array.isArray(data.lines) ? data.lines : [],
+    freehand: Array.isArray(data.freehand) ? data.freehand : [],
   };
 }
 
@@ -102,7 +108,7 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-type ToolMode = 'pin' | 'line' | 'eraser';
+type ToolMode = 'pin' | 'line' | 'pencil' | 'eraser';
 
 interface PostureAnalysisPanelProps {
   value?: PostureAnalysisData;
@@ -122,7 +128,11 @@ export function PostureAnalysisPanel({
   const data = normalizePostureAnalysis(value);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [showSheet, setShowSheet] = useState(true);
-  const [tool, setTool] = useState<ToolMode>('pin');
+  const [sheetView, setSheetView] = useState<'uploaded' | 'full'>('uploaded');
+  const [tool, setTool] = useState<ToolMode>('pencil');
+  const [pencilColor, setPencilColor] = useState('#DC2626');
+  const [pencilWidth, setPencilWidth] = useState(0.75);
+  const [activeStroke, setActiveStroke] = useState<DiagramStroke | null>(null);
   const [pinLabel, setPinLabel] = useState('Tilt');
   const [dragLine, setDragLine] = useState<{
     x1: number;
@@ -131,6 +141,7 @@ export function PostureAnalysisPanel({
     y2: number;
   } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const strokes = data.freehand || [];
 
   const emit = (next: PostureAnalysisData) => {
     onChange?.(next);
@@ -170,7 +181,15 @@ export function PostureAnalysisPanel({
       return;
     }
     const { x, y } = getCoords(e);
-    if (tool === 'line') {
+    if (tool === 'pencil') {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setActiveStroke({
+        id: makeId('ps'),
+        color: pencilColor,
+        width: pencilWidth,
+        points: `${x},${y} ${x + 0.1},${y + 0.1}`,
+      });
+    } else if (tool === 'line') {
       e.currentTarget.setPointerCapture(e.pointerId);
       setDragLine({ x1: x, y1: y, x2: x, y2: y });
     } else if (tool === 'pin') {
@@ -182,13 +201,27 @@ export function PostureAnalysisPanel({
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragLine || readOnly) return;
+    if (readOnly) return;
+    if (activeStroke) {
+      const { x, y } = getCoords(e);
+      setActiveStroke((prev) =>
+        prev ? { ...prev, points: `${prev.points} ${x},${y}` } : null
+      );
+      return;
+    }
+    if (!dragLine) return;
     const { x, y } = getCoords(e);
     setDragLine((p) => (p ? { ...p, x2: x, y2: y } : null));
   };
 
   const handlePointerUp = () => {
-    if (!dragLine || readOnly) return;
+    if (readOnly) return;
+    if (activeStroke) {
+      emit({ ...data, freehand: [...strokes, activeStroke] });
+      setActiveStroke(null);
+      return;
+    }
+    if (!dragLine) return;
     if (Math.hypot(dragLine.x2 - dragLine.x1, dragLine.y2 - dragLine.y1) >= 2) {
       emit({
         ...data,
@@ -198,10 +231,12 @@ export function PostureAnalysisPanel({
     setDragLine(null);
   };
 
-  const handleErase = (kind: 'mark' | 'line', id: string) => {
+  const handleErase = (kind: 'mark' | 'line' | 'stroke', id: string) => {
     if (readOnly || tool !== 'eraser') return;
     if (kind === 'mark') {
       emit({ ...data, marks: data.marks.filter((m) => m.id !== id) });
+    } else if (kind === 'stroke') {
+      emit({ ...data, freehand: strokes.filter((s) => s.id !== id) });
     } else {
       emit({ ...data, lines: data.lines.filter((l) => l.id !== id) });
     }
@@ -209,7 +244,9 @@ export function PostureAnalysisPanel({
 
   const handleUndo = () => {
     if (readOnly) return;
-    if (data.lines.length > 0) {
+    if (strokes.length > 0) {
+      emit({ ...data, freehand: strokes.slice(0, -1) });
+    } else if (data.lines.length > 0) {
       emit({ ...data, lines: data.lines.slice(0, -1) });
     } else if (data.marks.length > 0) {
       emit({ ...data, marks: data.marks.slice(0, -1) });
@@ -218,10 +255,10 @@ export function PostureAnalysisPanel({
 
   const handleClearMarks = () => {
     if (readOnly) return;
-    emit({ ...data, marks: [], lines: [] });
+    emit({ ...data, marks: [], lines: [], freehand: [] });
   };
 
-  const totalMarks = data.marks.length + data.lines.length;
+  const totalMarks = data.marks.length + data.lines.length + strokes.length;
 
   return (
     <div className="rounded-2xl border border-[#D9CCF2] bg-white overflow-hidden">
@@ -435,6 +472,18 @@ export function PostureAnalysisPanel({
                       </button>
                       <button
                         type="button"
+                        onClick={() => setTool('pencil')}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold ${
+                          tool === 'pencil'
+                            ? 'bg-[#5B21B6] text-white border-[#5B21B6]'
+                            : 'bg-white text-[#23084E] border-[#E5DDF5]'
+                        }`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Pencil Draw
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setTool('eraser')}
                         className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold ${
                           tool === 'eraser'
@@ -444,6 +493,15 @@ export function PostureAnalysisPanel({
                       >
                         <Eraser className="w-3.5 h-3.5" />
                         Eraser
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSheetView((v) => (v === 'uploaded' ? 'full' : 'uploaded'))
+                        }
+                        className="px-2 py-1.5 rounded-lg border border-[#E5DDF5] bg-white text-[10px] font-semibold text-[#4D3F68] hover:border-[#5B21B6]"
+                      >
+                        {sheetView === 'uploaded' ? 'Switch to Full Chart' : '2-Part Sheet'}
                       </button>
                     </>
                   )}
@@ -472,19 +530,52 @@ export function PostureAnalysisPanel({
               </div>
             )}
 
+            {!readOnly && showSheet && tool === 'pencil' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <PencilControlsBar
+                  color={pencilColor}
+                  onColorChange={setPencilColor}
+                  width={pencilWidth}
+                  onWidthChange={setPencilWidth}
+                />
+                <span className="text-[10px] text-[#4D3F68]">
+                  Tick the checkboxes right on the sheet or draw freehand pencil marks anywhere.
+                </span>
+              </div>
+            )}
+
             {(showSheet || readOnly) && (
               <div
                 className={`mx-auto rounded-xl border border-[#E5DDF5] bg-white overflow-hidden relative select-none print-avoid-break ${
                   readOnly ? 'max-w-sm print:max-w-[330px]' : 'max-w-2xl'
                 }`}
               >
-                <div className="relative w-full" style={{ aspectRatio: '848 / 1200' }}>
-                  <img
-                    src={POSTURE_SHEET_IMAGE}
-                    alt="Posture Analysis Sheet — Full Body Plumb Line, Spine, Pelvis, Adam's Test, Knees & Feet"
-                    draggable={false}
-                    className="w-full h-full object-contain pointer-events-none select-none"
-                  />
+                <div className="relative w-full bg-white">
+                  {sheetView === 'uploaded' ? (
+                    <div className="flex flex-col w-full pointer-events-none select-none">
+                      <img
+                        src={POSTURE_SHEET_TOP_IMAGE}
+                        alt="Posture Analysis Sheet — Upper Body, Forward Head, Round Shoulder, Thoracic Kyphosis & Scapula"
+                        draggable={false}
+                        className="w-full h-auto block"
+                      />
+                      <img
+                        src={POSTURE_SHEET_BOTTOM_IMAGE}
+                        alt="Posture Analysis Sheet — Lumbar Lordosis, Flat Back, Pelvic Imbalance, Adam's Test, Knees & Foot Arch"
+                        draggable={false}
+                        className="w-full h-auto block border-t border-[#E5DDF5]"
+                      />
+                    </div>
+                  ) : (
+                    <div className="relative w-full" style={{ aspectRatio: '848 / 1200' }}>
+                      <img
+                        src={POSTURE_SHEET_IMAGE}
+                        alt="Posture Analysis Sheet — Full Body Plumb Line, Spine, Pelvis, Adam's Test, Knees & Feet"
+                        draggable={false}
+                        className="w-full h-full object-contain pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
                   <svg
                     ref={svgRef}
                     viewBox="0 0 100 100"
@@ -492,7 +583,10 @@ export function PostureAnalysisPanel({
                     onPointerDown={handlePointerDown}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
-                    onPointerCancel={() => setDragLine(null)}
+                    onPointerCancel={() => {
+                      setDragLine(null);
+                      setActiveStroke(null);
+                    }}
                     className={`absolute inset-0 w-full h-full touch-none ${
                       readOnly
                         ? 'pointer-events-none'
@@ -573,6 +667,12 @@ export function PostureAnalysisPanel({
                         </text>
                       </g>
                     ))}
+                    <FreehandSvgLayer
+                      strokes={strokes}
+                      activeStroke={activeStroke}
+                      eraserActive={!readOnly && tool === 'eraser'}
+                      onEraseStroke={(id) => handleErase('stroke', id)}
+                    />
                   </svg>
                 </div>
               </div>

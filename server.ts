@@ -3388,9 +3388,24 @@ async function startServer() {
       };
     };
 
+    const cleanStrokes = (raw: unknown, max = 120) =>
+      Array.isArray(raw)
+        ? raw.slice(0, max).map((s) => {
+            const obj = (s && typeof s === 'object' ? s : {}) as Record<string, unknown>;
+            return {
+              id: str(obj.id, 40) || crypto.randomUUID(),
+              color: str(obj.color, 20, '#DC2626'),
+              width: Math.min(4, Math.max(0.2, Number(obj.width) || 0.85)),
+              points: str(obj.points, 6000),
+            };
+          }).filter((s) => s.points.length > 0)
+        : [];
+
     const rawVitals = body.vitals || existing?.vitals;
     const rawPain = body.painHistory || existing?.painHistory;
     const rawExam = body.examination || existing?.examination;
+    const rawPalpDiag = body.palpationDiagrams || existing?.palpationDiagrams;
+    const rawStruct = rawExam?.structuredExam;
 
     return {
       patientId: matchedPatient?.id || str(body.patientId, 80, existing?.patientId || ''),
@@ -3433,6 +3448,9 @@ async function startServer() {
       vitals: {
         bp: str(rawVitals?.bp, 24),
         hr: str(rawVitals?.hr, 24),
+        pulseRate: str(rawVitals?.pulseRate, 24),
+        respiratoryRate: str(rawVitals?.respiratoryRate, 24),
+        spo2: str(rawVitals?.spo2, 16),
         temp: str(rawVitals?.temp, 24),
         weightKg: str(rawVitals?.weightKg, 20),
         heightCm: str(rawVitals?.heightCm, 20),
@@ -3510,6 +3528,7 @@ async function startServer() {
                       y: Math.min(100, Math.max(0, Number(p?.y) || 0)),
                     }))
                   : [],
+                freehand: cleanStrokes(rawPain.painDiagram.freehand, 120),
                 vasLines: Array.isArray(rawPain.painDiagram.vasLines)
                   ? rawPain.painDiagram.vasLines.slice(0, 3).map((v, idx) => ({
                       num: (idx + 1) as 1 | 2 | 3,
@@ -3536,10 +3555,29 @@ async function startServer() {
       localInspectionFlags: Array.isArray(body.localInspectionFlags)
         ? body.localInspectionFlags.slice(0, 12).map((x) => String(x).slice(0, 60))
         : existing?.localInspectionFlags || [],
+      localInspectionDetails: Array.isArray(body.localInspectionDetails)
+        ? body.localInspectionDetails.slice(0, 30).map((d) => ({
+            id: str(d?.id, 40) || crypto.randomUUID(),
+            side: str(d?.side, 60),
+            muscle: str(d?.muscle, 100),
+            skinTexture: str(d?.skinTexture, 80),
+            skinTextureOther: str(d?.skinTextureOther, 160),
+          }))
+        : existing?.localInspectionDetails || [],
       localInspectionNotes: str(body.localInspectionNotes, 600, existing?.localInspectionNotes || ''),
       palpationFlags: Array.isArray(body.palpationFlags)
         ? body.palpationFlags.slice(0, 10).map((x) => String(x).slice(0, 60))
         : existing?.palpationFlags || [],
+      ...(rawPalpDiag && typeof rawPalpDiag === 'object'
+        ? {
+            palpationDiagrams: {
+              torsoStrokes: cleanStrokes(rawPalpDiag.torsoStrokes, 120),
+              extremitiesStrokes: cleanStrokes(rawPalpDiag.extremitiesStrokes, 120),
+              torsoNotes: str(rawPalpDiag.torsoNotes, 600),
+              extremitiesNotes: str(rawPalpDiag.extremitiesNotes, 600),
+            },
+          }
+        : {}),
       palpationNotes: str(body.palpationNotes, 600, existing?.palpationNotes || ''),
       examination: {
         movementExam: str(rawExam?.movementExam, 800),
@@ -3595,6 +3633,66 @@ async function startServer() {
                       y2: Math.min(100, Math.max(0, Number(l?.y2) || 0)),
                     }))
                   : [],
+                freehand: cleanStrokes(rawExam.postureAnalysis.freehand, 120),
+              },
+            }
+          : {}),
+        ...(rawStruct && typeof rawStruct === 'object'
+          ? {
+              structuredExam: {
+                endFeelJoint: str(rawStruct.endFeelJoint, 120),
+                endFeelJointOther: str(rawStruct.endFeelJointOther, 160),
+                endFeel: str(rawStruct.endFeel, 120),
+                endFeelOther: str(rawStruct.endFeelOther, 200),
+                capsularPatterns: str(rawStruct.capsularPatterns, 160),
+                capsularPatternsOther: str(rawStruct.capsularPatternsOther, 200),
+                mmtMrcGrading: str(rawStruct.mmtMrcGrading, 160),
+                mmtNotes: str(rawStruct.mmtNotes, 500),
+                mmtEntries: Array.isArray(rawStruct.mmtEntries)
+                  ? rawStruct.mmtEntries.slice(0, 40).map((m) => ({
+                      id: str(m?.id, 60) || crypto.randomUUID(),
+                      joint: str(m?.joint, 100),
+                      muscle: str(m?.muscle, 120),
+                      muscleOther: str(m?.muscleOther, 120),
+                      side: str(m?.side, 40),
+                      grade: str(m?.grade, 120),
+                      notes: str(m?.notes, 240),
+                    }))
+                  : [],
+                resistedMuscle: str(rawStruct.resistedMuscle, 120),
+                resistedMuscleOther: str(rawStruct.resistedMuscleOther, 160),
+                resistedPainQuality: str(rawStruct.resistedPainQuality, 160),
+                resistedPainQualityOther: str(rawStruct.resistedPainQualityOther, 200),
+                resistedStrength: str(rawStruct.resistedStrength, 160),
+                resistedContractionType: str(rawStruct.resistedContractionType, 100),
+                jointMovements: str(rawStruct.jointMovements, 160),
+                jointMovementsOther: str(rawStruct.jointMovementsOther, 200),
+                sensorySide: str(rawStruct.sensorySide, 40),
+                sensorySite: str(rawStruct.sensorySite, 120),
+                sensorySiteOther: str(rawStruct.sensorySiteOther, 160),
+                sensorySuperficial: str(rawStruct.sensorySuperficial, 160),
+                sensoryDeep: str(rawStruct.sensoryDeep, 160),
+                sensoryCombined: str(rawStruct.sensoryCombined, 200),
+                sensoryMrcGrading: str(rawStruct.sensoryMrcGrading, 200),
+                reflexSide: str(rawStruct.reflexSide, 40),
+                reflexSite: str(rawStruct.reflexSite, 120),
+                reflexSiteOther: str(rawStruct.reflexSiteOther, 160),
+                reflexSuperficial: str(rawStruct.reflexSuperficial, 160),
+                reflexDeep: str(rawStruct.reflexDeep, 160),
+                reflexClonus: str(rawStruct.reflexClonus, 120),
+                reflexGrading: str(rawStruct.reflexGrading, 80),
+                dermatomesMyotomes: str(rawStruct.dermatomesMyotomes, 160),
+                dermatomesMyotomesOther: str(rawStruct.dermatomesMyotomesOther, 200),
+                dermatomesMyotomesNotes: str(rawStruct.dermatomesMyotomesNotes, 500),
+                dermatomeStrokes: cleanStrokes(rawStruct.dermatomeStrokes, 120),
+                dermatomeNotes: str(rawStruct.dermatomeNotes, 600),
+                limbLengthApparent: str(rawStruct.limbLengthApparent, 120),
+                limbLengthApparentCm: str(rawStruct.limbLengthApparentCm, 40),
+                limbLengthTrue: str(rawStruct.limbLengthTrue, 120),
+                limbLengthTrueCm: str(rawStruct.limbLengthTrueCm, 40),
+                specialTests: str(rawStruct.specialTests, 1200),
+                myotomeStrokes: cleanStrokes(rawStruct.myotomeStrokes, 120),
+                myotomeNotes: str(rawStruct.myotomeNotes, 600),
               },
             }
           : {}),

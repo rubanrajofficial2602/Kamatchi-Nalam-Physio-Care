@@ -15,6 +15,7 @@ import {
   Megaphone,
   MessageSquareText,
   Navigation,
+  Pencil,
   Pin,
   Plus,
   Save,
@@ -22,6 +23,7 @@ import {
   Star,
   Trash2,
   Unlock,
+  X,
 } from 'lucide-react';
 import type { ClinicCmsConfig } from '../data/defaultCmsConfig';
 import {
@@ -91,6 +93,10 @@ export function GoogleBusinessProfileManager({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [newCategoryInput, setNewCategoryInput] = useState('');
   const [newAttrInput, setNewAttrInput] = useState('');
+  const [editingAttrIdx, setEditingAttrIdx] = useState<number | null>(null);
+  const [editingAttrValue, setEditingAttrValue] = useState('');
+  const [editingCatIdx, setEditingCatIdx] = useState<number | null>(null);
+  const [editingCatValue, setEditingCatValue] = useState('');
 
   // Quick-add states
   const [newSpecial, setNewSpecial] = useState<Omit<GbpSpecialHoursItem, 'id'>>({
@@ -124,8 +130,11 @@ export function GoogleBusinessProfileManager({
   });
 
   useEffect(() => {
-    setDraft(buildInitialDraft(cms));
-  }, [cms.features.googleBusinessProfile]);
+    if (!saving) {
+      setDraft(buildInitialDraft(cms));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cms.updatedAt]);
 
   const isLockedForAdmin = draft.superAdminLocked && role !== 'superadmin';
   const completion = useMemo(() => computeGbpCompletionScore(draft), [draft]);
@@ -170,14 +179,16 @@ export function GoogleBusinessProfileManager({
     }
   };
 
-  const handleSave = async (e?: FormEvent) => {
-    e?.preventDefault();
+  const persistDraft = async (
+    nextDraft: GoogleBusinessProfileConfig,
+    successMessage: string
+  ): Promise<boolean> => {
     if (isLockedForAdmin) {
       setNotice({
         tone: 'err',
         text: 'Google Business Profile settings are locked by Super Admin.',
       });
-      return;
+      return false;
     }
     setSaving(true);
     setNotice(null);
@@ -188,7 +199,7 @@ export function GoogleBusinessProfileManager({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ ...draft, syncReviewUrlToWhatsApp }),
+        body: JSON.stringify({ ...nextDraft, syncReviewUrlToWhatsApp }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -200,18 +211,25 @@ export function GoogleBusinessProfileManager({
       }
       await onCmsSaved(data.cms);
       setDraft(buildInitialDraft(data.cms));
-      setNotice({
-        tone: 'ok',
-        text: 'Google Business Profile saved & synced to your website and Cloud Firestore.',
-      });
+      setNotice({ tone: 'ok', text: successMessage });
+      return true;
     } catch (err) {
       setNotice({
         tone: 'err',
         text: err instanceof Error ? err.message : 'Save failed.',
       });
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e?: FormEvent) => {
+    e?.preventDefault();
+    await persistDraft(
+      draft,
+      'Google Business Profile saved & synced to your website and Cloud Firestore.'
+    );
   };
 
   const handleGenerateReviewFromPlaceId = () => {
@@ -238,17 +256,128 @@ export function GoogleBusinessProfileManager({
 
   const handleAddCategory = (raw: string) => {
     const val = raw.trim();
-    if (!val || draft.secondaryCategories.includes(val) || draft.secondaryCategories.length >= 9) return;
-    updateField('secondaryCategories', [...draft.secondaryCategories, val]);
+    if (!val) return;
+    if (draft.secondaryCategories.some((c) => c.toLowerCase() === val.toLowerCase())) {
+      setNotice({ tone: 'err', text: `Category "${val}" is already added.` });
+      return;
+    }
+    if (draft.secondaryCategories.length >= 9) {
+      setNotice({ tone: 'err', text: 'Maximum 9 secondary categories allowed.' });
+      return;
+    }
+    const nextDraft = {
+      ...draft,
+      secondaryCategories: [...draft.secondaryCategories, val],
+    };
+    setDraft(nextDraft);
     setNewCategoryInput('');
+    void persistDraft(nextDraft, `Added secondary category "${val}" & saved.`);
+  };
+
+  const handleRemoveCategory = (idx: number) => {
+    if (isLockedForAdmin) return;
+    const removed = draft.secondaryCategories[idx];
+    const nextDraft = {
+      ...draft,
+      secondaryCategories: draft.secondaryCategories.filter((_, i) => i !== idx),
+    };
+    setDraft(nextDraft);
+    if (editingCatIdx === idx) {
+      setEditingCatIdx(null);
+      setEditingCatValue('');
+    }
+    void persistDraft(nextDraft, `Removed secondary category "${removed}" & saved.`);
+  };
+
+  const handleSaveCategoryEdit = (idx: number) => {
+    const val = editingCatValue.trim();
+    if (!val) return;
+    const duplicate = draft.secondaryCategories.some(
+      (c, i) => i !== idx && c.toLowerCase() === val.toLowerCase()
+    );
+    if (duplicate) {
+      setNotice({ tone: 'err', text: `Category "${val}" already exists.` });
+      return;
+    }
+    const nextDraft = {
+      ...draft,
+      secondaryCategories: draft.secondaryCategories.map((c, i) => (i === idx ? val : c)),
+    };
+    setDraft(nextDraft);
+    setEditingCatIdx(null);
+    setEditingCatValue('');
+    void persistDraft(nextDraft, `Updated secondary category to "${val}" & saved.`);
   };
 
   const handleToggleAttribute = (attr: string) => {
-    if (draft.attributes.includes(attr)) {
-      updateField('attributes', draft.attributes.filter((a) => a !== attr));
-    } else if (draft.attributes.length < 20) {
-      updateField('attributes', [...draft.attributes, attr]);
+    const exists = draft.attributes.some((a) => a.toLowerCase() === attr.toLowerCase());
+    if (!exists && draft.attributes.length >= 20) {
+      setNotice({ tone: 'err', text: 'Maximum 20 attributes & highlights allowed.' });
+      return;
     }
+    const nextAttrs = exists
+      ? draft.attributes.filter((a) => a.toLowerCase() !== attr.toLowerCase())
+      : [...draft.attributes, attr];
+    const nextDraft = { ...draft, attributes: nextAttrs };
+    setDraft(nextDraft);
+    void persistDraft(
+      nextDraft,
+      exists
+        ? `Removed highlight "${attr}" & saved.`
+        : `Added highlight "${attr}" & saved.`
+    );
+  };
+
+  const handleAddAttribute = () => {
+    const val = newAttrInput.trim();
+    if (!val) return;
+    if (draft.attributes.some((a) => a.toLowerCase() === val.toLowerCase())) {
+      setNotice({ tone: 'err', text: `Attribute "${val}" is already listed.` });
+      return;
+    }
+    if (draft.attributes.length >= 20) {
+      setNotice({ tone: 'err', text: 'Maximum 20 attributes & highlights allowed.' });
+      return;
+    }
+    const nextDraft = { ...draft, attributes: [...draft.attributes, val] };
+    setDraft(nextDraft);
+    setNewAttrInput('');
+    void persistDraft(nextDraft, `Added attribute "${val}" & saved.`);
+  };
+
+  const handleRemoveAttribute = (idx: number) => {
+    if (isLockedForAdmin) return;
+    const removed = draft.attributes[idx];
+    const nextDraft = {
+      ...draft,
+      attributes: draft.attributes.filter((_, i) => i !== idx),
+    };
+    setDraft(nextDraft);
+    if (editingAttrIdx === idx) {
+      setEditingAttrIdx(null);
+      setEditingAttrValue('');
+    }
+    void persistDraft(nextDraft, `Deleted attribute "${removed}" & saved.`);
+  };
+
+  const handleSaveAttributeEdit = (idx: number) => {
+    const val = editingAttrValue.trim();
+    if (!val) return;
+    const duplicate = draft.attributes.some(
+      (a, i) => i !== idx && a.toLowerCase() === val.toLowerCase()
+    );
+    if (duplicate) {
+      setNotice({ tone: 'err', text: `Attribute "${val}" already exists.` });
+      return;
+    }
+    const nextDraft = {
+      ...draft,
+      attributes: draft.attributes.map((a, i) => (i === idx ? val : a)),
+    };
+    setDraft(nextDraft);
+    setEditingAttrIdx(null);
+    setEditingAttrValue('');
+    void persistDraft(nextDraft, `Updated attribute to "${val}" & saved.`);
   };
 
   const handleAddSpecialHours = () => {
@@ -714,7 +843,9 @@ export function GoogleBusinessProfileManager({
               </datalist>
             </div>
             <div>
-              <label className={labelCls}>Add Secondary Category (max 9)</label>
+              <label className={labelCls}>
+                Secondary Categories ({draft.secondaryCategories.length}/9)
+              </label>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -722,6 +853,12 @@ export function GoogleBusinessProfileManager({
                   disabled={isLockedForAdmin}
                   value={newCategoryInput}
                   onChange={(e) => setNewCategoryInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCategory(newCategoryInput);
+                    }
+                  }}
                   placeholder="e.g. Orthopedic clinic"
                   className={inputCls}
                 />
@@ -729,34 +866,94 @@ export function GoogleBusinessProfileManager({
                   type="button"
                   disabled={isLockedForAdmin}
                   onClick={() => handleAddCategory(newCategoryInput)}
-                  className="px-3.5 rounded-xl bg-[#5B21B6] text-white text-xs font-bold shrink-0"
+                  className="px-3.5 rounded-xl bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-xs font-bold shrink-0"
                 >
                   Add
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {draft.secondaryCategories.map((cat) => (
+                {draft.secondaryCategories.map((cat, idx) => (
                   <span
-                    key={cat}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${subtleBoxCls}`}
+                    key={`${cat}-${idx}`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${subtleBoxCls}`}
                   >
-                    {cat}
-                    {!isLockedForAdmin && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateField(
-                            'secondaryCategories',
-                            draft.secondaryCategories.filter((c) => c !== cat)
-                          )
-                        }
-                        className="text-rose-500 hover:text-rose-700"
-                      >
-                        ×
-                      </button>
+                    {editingCatIdx === idx ? (
+                      <>
+                        <input
+                          type="text"
+                          value={editingCatValue}
+                          onChange={(e) => setEditingCatValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleSaveCategoryEdit(idx);
+                            } else if (e.key === 'Escape') {
+                              setEditingCatIdx(null);
+                            }
+                          }}
+                          autoFocus
+                          className="w-36 px-1.5 py-0.5 rounded border border-[#5B21B6] bg-white text-[#23084E] text-[11px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveCategoryEdit(idx)}
+                          aria-label="Save category edit"
+                          className="text-emerald-600 hover:text-emerald-800"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCatIdx(null)}
+                          aria-label="Cancel category edit"
+                          className="text-slate-500 hover:text-slate-700"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span>{cat}</span>
+                        {!isLockedForAdmin && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setEditingCatIdx(idx);
+                                setEditingCatValue(cat);
+                              }}
+                              aria-label={`Edit ${cat}`}
+                              title="Edit category"
+                              className="text-indigo-500 hover:text-indigo-700 p-0.5"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleRemoveCategory(idx);
+                              }}
+                              aria-label={`Remove ${cat}`}
+                              title="Remove category"
+                              className="text-rose-500 hover:text-rose-700 p-0.5 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </>
                     )}
                   </span>
                 ))}
+                {draft.secondaryCategories.length === 0 && (
+                  <span className={`text-[11px] italic ${mutedTextCls}`}>
+                    No secondary categories added yet.
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -916,53 +1113,166 @@ export function GoogleBusinessProfileManager({
             </div>
           </div>
 
-          {/* Attributes */}
-          <div className="space-y-3 pt-2 border-t border-current/10">
-            <h3 className="font-display text-sm font-extrabold">Clinic Attributes &amp; Highlights</h3>
-            <div className="flex flex-wrap gap-2">
-              {GBP_ATTRIBUTE_PRESETS.map((attr) => {
-                const selected = draft.attributes.includes(attr);
-                return (
-                  <button
-                    key={attr}
-                    type="button"
-                    disabled={isLockedForAdmin}
-                    onClick={() => handleToggleAttribute(attr)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-                      selected
-                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
-                        : `${subtleBoxCls} ${mutedTextCls}`
-                    }`}
-                  >
-                    {selected ? '✓ ' : '+ '}
-                    {attr}
-                  </button>
-                );
-              })}
+          {/* Attributes & Highlights (Full Add / Edit / Delete) */}
+          <div className="space-y-3 pt-3 border-t border-current/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-sm font-extrabold">
+                Clinic Attributes &amp; Highlights ({draft.attributes.length}/20)
+              </h3>
+              <span className={`text-[11px] ${mutedTextCls}`}>
+                Add, edit, or delete updates automatically &amp; syncs to Cloud Firestore
+              </span>
             </div>
+
+            {/* Preset quick toggles */}
+            <div className="space-y-1.5">
+              <div className={`text-[11px] font-semibold ${mutedTextCls}`}>
+                Quick Presets (click to add/remove)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {GBP_ATTRIBUTE_PRESETS.map((attr) => {
+                  const selected = draft.attributes.some(
+                    (a) => a.toLowerCase() === attr.toLowerCase()
+                  );
+                  return (
+                    <button
+                      key={attr}
+                      type="button"
+                      disabled={isLockedForAdmin}
+                      onClick={() => handleToggleAttribute(attr)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                        selected
+                          ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
+                          : `${subtleBoxCls} ${mutedTextCls}`
+                      }`}
+                    >
+                      {selected ? '✓ ' : '+ '}
+                      {attr}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Add new custom attribute */}
             <div className="flex gap-2 max-w-md">
               <input
                 type="text"
+                maxLength={80}
                 disabled={isLockedForAdmin}
                 value={newAttrInput}
                 onChange={(e) => setNewAttrInput(e.target.value)}
-                placeholder="Add custom attribute…"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddAttribute();
+                  }
+                }}
+                placeholder="Add custom attribute or highlight…"
                 className={inputCls}
               />
               <button
                 type="button"
                 disabled={isLockedForAdmin}
-                onClick={() => {
-                  const val = newAttrInput.trim();
-                  if (val && !draft.attributes.includes(val) && draft.attributes.length < 20) {
-                    updateField('attributes', [...draft.attributes, val]);
-                    setNewAttrInput('');
-                  }
-                }}
-                className="px-4 rounded-xl bg-[#5B21B6] text-white text-xs font-bold shrink-0"
+                onClick={handleAddAttribute}
+                className="inline-flex items-center gap-1 px-4 rounded-xl bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-xs font-bold shrink-0"
               >
+                <Plus className="w-3.5 h-3.5" />
                 Add
               </button>
+            </div>
+
+            {/* Active Attributes & Highlights list with Edit & Delete */}
+            <div className="space-y-1.5">
+              <div className={`text-[11px] font-semibold ${mutedTextCls}`}>
+                Active Attributes &amp; Highlights
+              </div>
+              {draft.attributes.length === 0 ? (
+                <div className={`text-xs italic p-3 rounded-xl border border-dashed ${subtleBoxCls} ${mutedTextCls}`}>
+                  No attributes or highlights added yet. Toggle a preset above or type a custom one.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {draft.attributes.map((attr, idx) => (
+                    <div
+                      key={`${attr}-${idx}`}
+                      className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold border ${subtleBoxCls}`}
+                    >
+                      {editingAttrIdx === idx ? (
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={editingAttrValue}
+                            onChange={(e) => setEditingAttrValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveAttributeEdit(idx);
+                              } else if (e.key === 'Escape') {
+                                setEditingAttrIdx(null);
+                              }
+                            }}
+                            autoFocus
+                            className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-[#5B21B6] bg-white text-[#23084E] text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveAttributeEdit(idx)}
+                            aria-label="Save attribute"
+                            className="p-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shrink-0"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingAttrIdx(null)}
+                            aria-label="Cancel edit"
+                            className="p-1 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="truncate flex-1">{attr}</span>
+                          {!isLockedForAdmin && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setEditingAttrIdx(idx);
+                                  setEditingAttrValue(attr);
+                                }}
+                                aria-label={`Edit ${attr}`}
+                                title="Edit attribute"
+                                className="p-1 rounded-lg text-indigo-600 hover:bg-indigo-500/15"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleRemoveAttribute(idx);
+                                }}
+                                aria-label={`Delete ${attr}`}
+                                title="Delete attribute"
+                                className="p-1 rounded-lg text-rose-500 hover:bg-rose-500/15"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

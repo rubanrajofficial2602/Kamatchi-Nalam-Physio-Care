@@ -77,24 +77,109 @@ export function formatRelativeVisitDate(dateStr: string): {
   return { label: `Scheduled (${dateStr})`, daysAgo: diffDays };
 }
 
+function normalizePatientCode(code?: string): string {
+  const cleaned = (code || '').trim().toUpperCase();
+  if (!cleaned || cleaned === 'WALK-IN' || cleaned === 'OPD' || cleaned === 'UNREGISTERED') {
+    return '';
+  }
+  return cleaned;
+}
+
+function normalizePatientName(name?: string): string {
+  return (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function findLinkedPatientForRecord(
+  rec: {
+    patientId?: string;
+    patientCode?: string;
+    patientPhone?: string;
+    patientName?: string;
+  },
+  patients: RegisteredPatient[]
+): RegisteredPatient | undefined {
+  if (rec.patientId) {
+    const byId = patients.find((p) => p.id === rec.patientId);
+    if (byId) return byId;
+    // If the record explicitly belongs to another patientId, do not guess by phone/name
+    return undefined;
+  }
+
+  const recCode = normalizePatientCode(rec.patientCode);
+  if (recCode) {
+    const byCode = patients.find((p) => normalizePatientCode(p.patientCode) === recCode);
+    if (byCode) return byCode;
+  }
+
+  const recDigits = normalizePhoneDigits(rec.patientPhone || '');
+  const recName = normalizePatientName(rec.patientName);
+
+  if (recDigits.length >= 7) {
+    const phoneMatches = patients.filter((p) => normalizePhoneDigits(p.phone) === recDigits);
+    if (phoneMatches.length === 1) {
+      // Only link if name doesn't obviously contradict (e.g. shared family phone)
+      if (!recName) return phoneMatches[0];
+      const ptName = normalizePatientName(phoneMatches[0].fullName);
+      if (ptName === recName || ptName.includes(recName) || recName.includes(ptName)) {
+        return phoneMatches[0];
+      }
+      return undefined;
+    }
+    if (phoneMatches.length > 1 && recName) {
+      return phoneMatches.find((p) => normalizePatientName(p.fullName) === recName);
+    }
+  }
+
+  if (recName.length >= 3) {
+    const nameMatches = patients.filter((p) => normalizePatientName(p.fullName) === recName);
+    if (nameMatches.length === 1) return nameMatches[0];
+  }
+
+  return undefined;
+}
+
 export function getPatientRecordsFromSnapshot(
   patient: RegisteredPatient,
   snapshot: DeskStoreSnapshot
 ) {
   const ptDigits = normalizePhoneDigits(patient.phone);
+  const ptCode = normalizePatientCode(patient.patientCode);
+  const ptName = normalizePatientName(patient.fullName);
+  const isPhoneShared =
+    ptDigits.length >= 7 &&
+    snapshot.patients.filter((p) => normalizePhoneDigits(p.phone) === ptDigits).length > 1;
 
   const matches = (rec: {
     patientId?: string;
     patientCode?: string;
     patientPhone?: string;
+    patientName?: string;
   }) => {
-    if (rec.patientId && rec.patientId === patient.id) return true;
-    if (patient.patientCode && rec.patientCode && rec.patientCode === patient.patientCode) {
-      return true;
+    const recId = (rec.patientId || '').trim();
+    // 1. Strict ID check: if record is explicitly linked to a patientId, ONLY that patient matches.
+    if (recId) {
+      return recId === patient.id;
     }
+
+    // 2. Unlinked record: check unique non-generic patientCode.
+    const recCode = normalizePatientCode(rec.patientCode);
+    if (recCode && ptCode) {
+      return recCode === ptCode;
+    }
+
+    // 3. Unlinked record without code: match phone carefully so shared family phones never leak.
+    const recName = normalizePatientName(rec.patientName);
     if (ptDigits.length >= 7 && rec.patientPhone) {
-      return normalizePhoneDigits(rec.patientPhone) === ptDigits;
+      if (normalizePhoneDigits(rec.patientPhone) === ptDigits) {
+        if (!isPhoneShared) {
+          if (!recName || !ptName) return true;
+          return recName === ptName || recName.includes(ptName) || ptName.includes(recName);
+        }
+        return Boolean(recName && ptName && recName === ptName);
+      }
+      return false;
     }
+
     return false;
   };
 

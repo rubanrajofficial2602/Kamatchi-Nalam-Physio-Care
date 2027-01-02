@@ -1187,17 +1187,23 @@ function serializeAssessmentForCloud(a: InitialAssessmentRecord) {
     localInspectionNotes: String(a.localInspectionNotes || '').slice(0, 1500),
     palpationFlags: (a.palpationFlags || []).slice(0, 30),
     palpationNotes: String(a.palpationNotes || '').slice(0, 1500),
-    examination: a.examination || {
-      movementExam: '',
-      chestExpansion: '',
-      musclePower: '',
-      muscleTone: '',
-      reflex: '',
-      limbLength: '',
-      girthMeasurement: '',
-      lungAuscultation: '',
-      functionalEvaluation: '',
-    },
+    examination: stripUndefined({
+      ...(a.examination || {
+        movementExam: '',
+        chestExpansion: '',
+        musclePower: '',
+        muscleTone: '',
+        reflex: '',
+        limbLength: '',
+        girthMeasurement: '',
+        lungAuscultation: '',
+        functionalEvaluation: '',
+      }),
+      _localInspectionDetails: Array.isArray(a.localInspectionDetails)
+        ? a.localInspectionDetails.slice(0, 30)
+        : undefined,
+      _palpationDiagrams: a.palpationDiagrams ? stripUndefined(a.palpationDiagrams) : undefined,
+    }),
     investigation: String(a.investigation || '').slice(0, 1500),
     postOpComplications: String(a.postOpComplications || '').slice(0, 1500),
     managementType: String(a.managementType || 'Curative Management').slice(0, 60),
@@ -1216,9 +1222,28 @@ function serializeAssessmentForCloud(a: InitialAssessmentRecord) {
 }
 
 function deserializeAssessmentFromCloud(d: Record<string, unknown>): InitialAssessmentRecord {
+  const rawExam = (d.examination && typeof d.examination === 'object'
+    ? { ...(d.examination as Record<string, unknown>) }
+    : {}) as Record<string, unknown>;
+  const nestedLocal = rawExam._localInspectionDetails as
+    | InitialAssessmentRecord['localInspectionDetails']
+    | undefined;
+  const nestedPalp = rawExam._palpationDiagrams as
+    | InitialAssessmentRecord['palpationDiagrams']
+    | undefined;
+  delete rawExam._localInspectionDetails;
+  delete rawExam._palpationDiagrams;
+
   return {
     ...(d as unknown as InitialAssessmentRecord),
     id: String(d.id || ''),
+    localInspectionDetails:
+      (d.localInspectionDetails as InitialAssessmentRecord['localInspectionDetails']) ||
+      nestedLocal ||
+      [],
+    palpationDiagrams:
+      (d.palpationDiagrams as InitialAssessmentRecord['palpationDiagrams']) || nestedPalp,
+    examination: rawExam as unknown as InitialAssessmentRecord['examination'],
     pdfDocument: (d.pdfDocument as InitialAssessmentRecord['pdfDocument']) || null,
     createdAt: tsToIso(d.recordCreatedAt || d.createdAt),
     updatedAt: tsToIso(d.recordUpdatedAt || d.updatedAt),

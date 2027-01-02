@@ -988,20 +988,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                       : 'Sign In to Super Admin'}
                   </button>
                 </form>
-
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-purple-200/80">
-                  <button type="button" onClick={() => onSwitchPortal('public')} className="hover:text-white">
-                    ← Website
-                  </button>
-                  <div className="flex gap-3">
-                    <button type="button" onClick={() => onSwitchPortal('clinic')} className="hover:text-amber-300">
-                      Clinic Portal
-                    </button>
-                    <button type="button" onClick={() => onSwitchPortal('admin')} className="hover:text-amber-300">
-                      Admin Portal
-                    </button>
-                  </div>
-                </div>
               </>
             )}
           </div>
@@ -1089,18 +1075,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
         </nav>
 
         <div className="p-3 border-t border-white/10 space-y-2">
-          <div className="grid grid-cols-3 gap-1">
-            {(['public', 'clinic', 'admin'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => onSwitchPortal(t)}
-                className="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[10px] font-bold text-purple-100 capitalize"
-              >
-                {t}
-              </button>
-            ))}
-          </div>
           <button
             type="button"
             onClick={() => {
@@ -1239,21 +1213,8 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 <div className="rounded-2xl bg-[#180E38] border border-white/10 p-5 space-y-3">
                   <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-amber-300" />
-                    Quick Portal Access &amp; Diagnostics
+                    System &amp; AI Diagnostics
                   </h2>
-                  <div className="flex flex-wrap gap-2">
-                    {(['public', 'clinic', 'admin'] as const).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => onSwitchPortal(t)}
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold capitalize inline-flex items-center gap-1.5"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 text-amber-300" />
-                        Open {t} Portal
-                      </button>
-                    ))}
-                  </div>
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10">
                     <button
                       type="button"

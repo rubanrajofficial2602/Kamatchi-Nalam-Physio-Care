@@ -206,10 +206,14 @@ export function registerGoogleBusinessRoutes(
       businessNameTa: cleanStr(body.businessNameTa, 120) || existing.businessNameTa,
       primaryCategory: cleanStr(body.primaryCategory, 80) || existing.primaryCategory,
       secondaryCategories: Array.isArray(body.secondaryCategories)
-        ? body.secondaryCategories
-            .map((c) => cleanStr(c, 80))
-            .filter(Boolean)
-            .slice(0, 9)
+        ? Array.from(
+            new Map(
+              body.secondaryCategories
+                .map((c) => cleanStr(c, 80))
+                .filter(Boolean)
+                .map((c) => [c.toLowerCase(), c])
+            ).values()
+          ).slice(0, 9)
         : existing.secondaryCategories,
       descriptionEn: cleanStr(body.descriptionEn, 750),
       descriptionTa: cleanStr(body.descriptionTa, 750),
@@ -232,10 +236,14 @@ export function registerGoogleBusinessRoutes(
       weeklyHours,
       specialHours,
       attributes: Array.isArray(body.attributes)
-        ? body.attributes
-            .map((a) => cleanStr(a, 80))
-            .filter(Boolean)
-            .slice(0, 20)
+        ? Array.from(
+            new Map(
+              body.attributes
+                .map((a) => cleanStr(a, 80))
+                .filter(Boolean)
+                .map((a) => [a.toLowerCase(), a])
+            ).values()
+          ).slice(0, 20)
         : existing.attributes,
       posts,
       faqs,

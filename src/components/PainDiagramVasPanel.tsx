@@ -5,10 +5,16 @@ import {
   ChevronUp,
   Eraser,
   MapPin,
+  Pencil,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import type { PainDiagramData, PainDiagramSymbol } from '../types/clinicDesk';
+import type {
+  DiagramStroke,
+  PainDiagramData,
+  PainDiagramSymbol,
+} from '../types/clinicDesk';
+import { FreehandSvgLayer, PencilControlsBar } from './AnnotatableDiagram';
 
 export const PAIN_DIAGRAM_IMAGE =
   '/assets/aistudio/WhatsApp_Image_2026-12-28_at_10.41.32_AM_059dc8a5.jpeg';
@@ -87,6 +93,7 @@ export function emptyPainDiagram(): PainDiagramData {
     marks: [],
     arrows: [],
     pins: [],
+    freehand: [],
     vasLines: [
       { num: 1, label: '', value: null },
       { num: 2, label: '', value: null },
@@ -103,6 +110,7 @@ export function normalizePainDiagram(data?: PainDiagramData | null): PainDiagram
     marks: Array.isArray(data.marks) ? data.marks : [],
     arrows: Array.isArray(data.arrows) ? data.arrows : [],
     pins: Array.isArray(data.pins) ? data.pins : [],
+    freehand: Array.isArray(data.freehand) ? data.freehand : [],
     vasLines: ([1, 2, 3] as const).map((num) => ({
       num,
       label: vasMap.get(num)?.label || '',
@@ -122,6 +130,7 @@ type ToolMode =
   | { kind: 'symbol'; symbol: PainDiagramSymbol }
   | { kind: 'arrow' }
   | { kind: 'pin'; num: 1 | 2 | 3 }
+  | { kind: 'pencil' }
   | { kind: 'eraser' };
 
 interface PainDiagramVasPanelProps {
@@ -142,17 +151,21 @@ export function PainDiagramVasPanel({
   const diagram = normalizePainDiagram(value);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [tool, setTool] = useState<ToolMode>({ kind: 'symbol', symbol: 'aching' });
+  const [pencilColor, setPencilColor] = useState('#DC2626');
+  const [pencilWidth, setPencilWidth] = useState(0.85);
+  const [activeStroke, setActiveStroke] = useState<DiagramStroke | null>(null);
   const [dragArrow, setDragArrow] = useState<{
     x1: number;
     y1: number;
     x2: number;
     y2: number;
   } | null>(null);
-  const [history, setHistory] = useState<('mark' | 'arrow' | 'pin')[]>([]);
+  const [history, setHistory] = useState<('mark' | 'arrow' | 'pin' | 'stroke')[]>([]);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
+  const strokes = diagram.freehand || [];
   const totalItems =
-    diagram.marks.length + diagram.arrows.length + diagram.pins.length;
+    diagram.marks.length + diagram.arrows.length + diagram.pins.length + strokes.length;
   const filledVasCount = diagram.vasLines.filter((v) => v.value !== null).length;
 
   const getCoords = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -191,6 +204,17 @@ export function PainDiagramVasPanel({
       return;
     }
 
+    if (tool.kind === 'pencil') {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setActiveStroke({
+        id: makeId('s'),
+        color: pencilColor,
+        width: pencilWidth,
+        points: `${x},${y} ${x + 0.1},${y + 0.1}`,
+      });
+      return;
+    }
+
     if (tool.kind === 'pin') {
       const filtered = diagram.pins.filter((p) => p.num !== tool.num);
       const next: PainDiagramData = {
@@ -203,13 +227,28 @@ export function PainDiagramVasPanel({
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragArrow || readOnly) return;
+    if (readOnly) return;
+    if (activeStroke) {
+      const { x, y } = getCoords(e);
+      setActiveStroke((prev) =>
+        prev ? { ...prev, points: `${prev.points} ${x},${y}` } : null
+      );
+      return;
+    }
+    if (!dragArrow) return;
     const { x, y } = getCoords(e);
     setDragArrow((prev) => (prev ? { ...prev, x2: x, y2: y } : null));
   };
 
   const handlePointerUp = () => {
-    if (!dragArrow || readOnly) return;
+    if (readOnly) return;
+    if (activeStroke) {
+      emit({ ...diagram, freehand: [...strokes, activeStroke] });
+      setHistory((h) => [...h, 'stroke']);
+      setActiveStroke(null);
+      return;
+    }
+    if (!dragArrow) return;
     const dist = Math.hypot(dragArrow.x2 - dragArrow.x1, dragArrow.y2 - dragArrow.y1);
     if (dist >= 2.2) {
       const next: PainDiagramData = {
@@ -222,12 +261,14 @@ export function PainDiagramVasPanel({
     setDragArrow(null);
   };
 
-  const handleErase = (kind: 'mark' | 'arrow' | 'pin', id: string) => {
+  const handleErase = (kind: 'mark' | 'arrow' | 'pin' | 'stroke', id: string) => {
     if (readOnly || tool.kind !== 'eraser') return;
     if (kind === 'mark') {
       emit({ ...diagram, marks: diagram.marks.filter((m) => m.id !== id) });
     } else if (kind === 'arrow') {
       emit({ ...diagram, arrows: diagram.arrows.filter((a) => a.id !== id) });
+    } else if (kind === 'stroke') {
+      emit({ ...diagram, freehand: strokes.filter((s) => s.id !== id) });
     } else {
       emit({ ...diagram, pins: diagram.pins.filter((p) => p.id !== id) });
     }
@@ -236,6 +277,11 @@ export function PainDiagramVasPanel({
   const handleUndo = () => {
     if (readOnly) return;
     const last = history[history.length - 1];
+    if (last === 'stroke' && strokes.length > 0) {
+      emit({ ...diagram, freehand: strokes.slice(0, -1) });
+      setHistory((h) => h.slice(0, -1));
+      return;
+    }
     if (last === 'arrow' && diagram.arrows.length > 0) {
       emit({ ...diagram, arrows: diagram.arrows.slice(0, -1) });
       setHistory((h) => h.slice(0, -1));
@@ -246,7 +292,10 @@ export function PainDiagramVasPanel({
       setHistory((h) => h.slice(0, -1));
       return;
     }
-    if (diagram.marks.length > 0) {
+    if (strokes.length > 0) {
+      emit({ ...diagram, freehand: strokes.slice(0, -1) });
+      setHistory((h) => h.slice(0, -1));
+    } else if (diagram.marks.length > 0) {
       emit({ ...diagram, marks: diagram.marks.slice(0, -1) });
       setHistory((h) => h.slice(0, -1));
     } else if (diagram.arrows.length > 0) {
@@ -258,7 +307,7 @@ export function PainDiagramVasPanel({
 
   const handleClearDiagram = () => {
     if (readOnly) return;
-    emit({ ...diagram, marks: [], arrows: [], pins: [] });
+    emit({ ...diagram, marks: [], arrows: [], pins: [], freehand: [] });
     setHistory([]);
   };
 
@@ -380,6 +429,19 @@ export function PainDiagramVasPanel({
 
                   <button
                     type="button"
+                    onClick={() => setTool({ kind: 'pencil' })}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold ${
+                      tool.kind === 'pencil'
+                        ? 'bg-[#5B21B6] text-white border-[#5B21B6]'
+                        : 'bg-white text-[#23084E] border-[#E5DDF5] hover:border-[#5B21B6]'
+                    }`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Pencil Draw
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setTool({ kind: 'eraser' })}
                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold ${
                       tool.kind === 'eraser'
@@ -413,6 +475,20 @@ export function PainDiagramVasPanel({
                   </button>
                 </div>
               </div>
+
+              {tool.kind === 'pencil' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <PencilControlsBar
+                    color={pencilColor}
+                    onColorChange={setPencilColor}
+                    width={pencilWidth}
+                    onWidthChange={setPencilWidth}
+                  />
+                  <span className="text-[10px] text-[#4D3F68]">
+                    Draw freehand marks, circles, or shaded pain zones directly on the body chart.
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
@@ -465,7 +541,10 @@ export function PainDiagramVasPanel({
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
-                onPointerCancel={() => setDragArrow(null)}
+                onPointerCancel={() => {
+                  setDragArrow(null);
+                  setActiveStroke(null);
+                }}
                 className={`absolute inset-0 w-full h-full touch-none ${
                   readOnly
                     ? 'pointer-events-none'
@@ -593,6 +672,12 @@ export function PainDiagramVasPanel({
                     </text>
                   </g>
                 ))}
+                <FreehandSvgLayer
+                  strokes={strokes}
+                  activeStroke={activeStroke}
+                  eraserActive={!readOnly && tool.kind === 'eraser'}
+                  onEraseStroke={(id) => handleErase('stroke', id)}
+                />
               </svg>
             </div>
 
@@ -605,7 +690,9 @@ export function PainDiagramVasPanel({
                       ? 'Press & drag from the pain origin to where it radiates to draw a red arrow (→).'
                       : tool.kind === 'pin'
                         ? `Tap/click to place Complaint Pin #${tool.num} matching VAS line #${tool.num} below.`
-                        : 'Click any symbol, arrow, or numbered pin on the body chart to erase it.'}
+                        : tool.kind === 'pencil'
+                          ? 'Press & drag with mouse, stylus, or finger to draw freehand marks directly on the diagram.'
+                          : 'Click any symbol, arrow, numbered pin, or pencil stroke on the body chart to erase it.'}
                 </span>
                 <span className="font-mono text-[#5B21B6]">
                   Front · Back · Sides · Hands · Head · Feet

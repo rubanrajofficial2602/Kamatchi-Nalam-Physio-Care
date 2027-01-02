@@ -244,15 +244,32 @@ export function ClinicOnlineBookingsTab({
   const tomorrowIso = getLocalIsoDate(1);
   const next7Iso = getLocalIsoDate(7);
 
-  // Match online appointment to existing Registered Patient (by last 10 digits or exact name)
+  // Match online appointment to existing Registered Patient (strict disambiguation for shared phones)
   const matchRegisteredPatient = (apt: AppointmentRecord): RegisteredPatient | undefined => {
     const cleanPhone10 = apt.patientPhone.replace(/\D+/g, '').slice(-10);
-    if (cleanPhone10.length >= 7 && patientLookupByPhone[cleanPhone10]) {
-      return patientLookupByPhone[cleanPhone10];
+    const cleanName = apt.patientName.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (cleanPhone10.length >= 7) {
+      const phoneMatches = snapshot.patients.filter(
+        (p) => p.phone.replace(/\D+/g, '').slice(-10) === cleanPhone10
+      );
+      if (phoneMatches.length === 1) {
+        const ptName = phoneMatches[0].fullName.trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!cleanName || ptName === cleanName || ptName.includes(cleanName) || cleanName.includes(ptName)) {
+          return phoneMatches[0];
+        }
+        return undefined;
+      }
+      if (phoneMatches.length > 1 && cleanName) {
+        return phoneMatches.find(
+          (p) => p.fullName.trim().toLowerCase().replace(/\s+/g, ' ') === cleanName
+        );
+      }
     }
-    const cleanName = apt.patientName.trim().toLowerCase();
     if (cleanName.length >= 3) {
-      return snapshot.patients.find((p) => p.fullName.trim().toLowerCase() === cleanName);
+      const nameMatches = snapshot.patients.filter(
+        (p) => p.fullName.trim().toLowerCase().replace(/\s+/g, ' ') === cleanName
+      );
+      if (nameMatches.length === 1) return nameMatches[0];
     }
     return undefined;
   };

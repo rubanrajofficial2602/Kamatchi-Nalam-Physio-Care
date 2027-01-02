@@ -196,13 +196,22 @@ function last10(phone?: string): string {
 
 function matchesPatient(
   pt: RegisteredPatient,
-  rec: { patientId?: string; patientCode?: string; patientPhone?: string }
+  rec: { patientId?: string; patientCode?: string; patientPhone?: string; patientName?: string }
 ): boolean {
-  if (rec.patientId && rec.patientId === pt.id) return true;
+  const recId = (rec.patientId || '').trim();
+  if (recId) return recId === pt.id;
   const ptCode = normCode(pt.patientCode);
-  if (ptCode && normCode(rec.patientCode) === ptCode) return true;
+  const recCode = normCode(rec.patientCode);
+  if (ptCode && recCode && recCode !== 'WALK-IN' && recCode !== 'OPD') {
+    return recCode === ptCode;
+  }
   const ptPhone = last10(pt.phone);
-  if (ptPhone && ptPhone.length === 10 && last10(rec.patientPhone) === ptPhone) return true;
+  if (ptPhone && ptPhone.length === 10 && last10(rec.patientPhone) === ptPhone) {
+    const ptName = (pt.fullName || '').trim().toLowerCase();
+    const recName = (rec.patientName || '').trim().toLowerCase();
+    if (!recName || !ptName) return true;
+    return recName === ptName || recName.includes(ptName) || ptName.includes(recName);
+  }
   return false;
 }
 

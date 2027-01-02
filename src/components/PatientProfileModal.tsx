@@ -25,7 +25,10 @@ import {
 } from 'lucide-react';
 import { ClinicCmsConfig } from '../data/defaultCmsConfig';
 import { buildWhatsAppTicketUrl } from '../lib/appointmentPass';
-import { buildPatientTreatmentSummary } from '../lib/patientHistory';
+import {
+  buildPatientTreatmentSummary,
+  getPatientRecordsFromSnapshot,
+} from '../lib/patientHistory';
 import {
   ClinicHeaderMeta,
   exportInitialAssessment,
@@ -139,15 +142,10 @@ export function PatientProfileModal({
       };
     }
 
-    const matchPatient = (rec: { patientId?: string; patientCode?: string; patientPhone?: string }) =>
-      rec.patientId === patient.id ||
-      (patient.patientCode && rec.patientCode === patient.patientCode) ||
-      (patient.phone && rec.patientPhone === patient.phone);
-
-    const assessments = (snapshot.initialAssessments || []).filter(matchPatient);
-    const notes = (snapshot.clinicalNotes || []).filter(matchPatient);
-    const bookings = snapshot.bookings.filter(matchPatient);
-    const invoices = snapshot.invoices.filter(matchPatient);
+    const { assessments, notes, bookings, invoices } = getPatientRecordsFromSnapshot(
+      patient,
+      snapshot
+    );
     const activeInvoices = invoices.filter((i) => i.paymentStatus !== 'void');
 
     return {

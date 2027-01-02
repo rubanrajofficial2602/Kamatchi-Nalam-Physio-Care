@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowRight,
@@ -49,6 +49,10 @@ export function PatientLastHistoryModal({
   onJumpToBilling,
 }: PatientLastHistoryModalProps) {
   const [filterKind, setFilterKind] = useState<'all' | HistoryTimelineKind>('all');
+
+  useEffect(() => {
+    setFilterKind('all');
+  }, [patient?.id]);
 
   const summary = useMemo(() => {
     if (!patient) return null;
