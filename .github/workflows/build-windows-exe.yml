@@ -213,6 +213,13 @@ jobs:
 
             All three apps are **completely isolated and NOT linked to each other** (separate App ID, cookie/login session, userData directory, exports, backups, tray icon, and blocked cross-portal navigation). You can install and run all 3 side-by-side simultaneously!
 
+            ### What's New in v${{ steps.ver.outputs.version }}
+            - **Initial Assessment Enhancements:** Updated Vitals (Pulse Rate, Resp. Rate, SpO2; Heart Rate removed), *Intensity Description* dropdown with custom *Other*, interactive pencil drawing on Pain Diagram, Posture Analysis Sheet, Trigger Points, Myotome Chart, and Dermatome Chart, structured Local Inspection Findings, End Feel joint dropdown, joint-wise MMT **`+ Add Muscle`** builder, Resisted Isometrics muscle dropdown, Sensory & Reflexes Side/Site dropdowns, and typed Special Tests.
+            - **Selective Print / Share / Export:** Choose individual Initial Assessment sections (or *Select All*) before printing, sharing, or downloading.
+            - **Admin Portal (Google Business Profile):** Fixed Secondary Category add/remove persistence and added Add/Edit/Delete for Clinic Attributes & Highlights with automatic save.
+            - **Patient History Isolation:** Fixed cross-patient history matching so every patient displays only their own past visits and records.
+            - **Standalone Non-Linked Portals:** Removed cross-portal navigation links across Clinic, Admin, and Super Admin apps.
+
             > If Windows SmartScreen appears on an unsigned `.exe`, click **More info → Run anyway** once.
             > Verify file integrity with `SHA256SUMS.txt`. All cloud records sync live with Firebase Firestore.
           files: |

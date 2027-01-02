@@ -1,13 +1,13 @@
-# Windows Installation Guide — 3 Separate Standalone Apps in ONE ZIP (v1.4.0)
+# Windows Installation Guide — 3 Separate Standalone Apps in ONE ZIP (v1.5.0)
 
 Every release packages **3 completely separate, non-linked Windows desktop applications** inside **one single ZIP file**:
-**`KamatchiNalam-All-3-Separate-Apps-1.4.0.zip`**
+**`KamatchiNalam-All-3-Separate-Apps-1.5.0.zip`**
 
 Each app has its own App ID, desktop shortcut, login session, `userData` folder, Exports folder, Backups folder, tray icon, and global focus shortcut — so you can install and run all 3 side-by-side simultaneously on the same PC with zero conflicts.
 
 ## Download & Extract
 1. Go to **[GitHub Releases (Latest)](https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest)**.
-2. Download **`KamatchiNalam-All-3-Separate-Apps-1.4.0.zip`**.
+2. Download **`KamatchiNalam-All-3-Separate-Apps-1.5.0.zip`**.
 3. Right-click the ZIP → **Extract All...** (do **not** run files from inside the ZIP preview).
 
 ## Choose the Standalone App You Need

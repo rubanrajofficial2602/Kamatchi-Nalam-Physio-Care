@@ -1,8 +1,8 @@
 # Kamatchi Nalam Physio Care
 
-Comprehensive physiotherapy clinic management platform featuring a bilingual public website, **Clinic Desk Portal**, **Admin Portal**, **Super Admin Portal**, **Installable Desktop Web App (PWA)**, and **3 Separate Standalone Windows Desktop Apps in ONE ZIP (v1.4.0)** powered by React, Vite, Express, TypeScript, and Firebase Firestore.
+Comprehensive physiotherapy clinic management platform featuring a bilingual public website, **Clinic Desk Portal**, **Admin Portal**, **Super Admin Portal**, **Installable Desktop Web App (PWA)**, and **3 Separate Standalone Windows Desktop Apps in ONE ZIP (v1.5.0)** powered by React, Vite, Express, TypeScript, and Firebase Firestore.
 
-> **Direct Windows Downloads (3-in-1 ZIP):** [Download Latest Release (v1.4.0)](https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest)
+> **Direct Windows Downloads (3-in-1 ZIP):** [Download Latest Release (v1.5.0)](https://github.com/rubanrajofficial2602/Kamatchi-Nalam-Physio-Care/releases/latest)
 
 ---
 
@@ -30,11 +30,11 @@ Comprehensive physiotherapy clinic management platform featuring a bilingual pub
 
 ---
 
-## Windows Desktop Applications — 3 Separate Apps in ONE ZIP (v1.4.0)
+## Windows Desktop Applications — 3 Separate Apps in ONE ZIP (v1.5.0)
 
 Located inside `/desktop/` with automated Windows cloud builds via `.github/workflows/build-windows-exe.yml`.
 
-### Download **`KamatchiNalam-All-3-Separate-Apps-1.4.0.zip`**
+### Download **`KamatchiNalam-All-3-Separate-Apps-1.5.0.zip`**
 Contains **3 completely separate, non-linked standalone Windows desktop apps** (each with its own App ID, login session, `userData` folder, Exports/Backups folders, global focus shortcut, tray icon, and blocked cross-portal navigation):
 
 | Folder Inside ZIP | Standalone App | Portal Route | Focus Shortcut | Separate Storage Folders |

@@ -18,7 +18,7 @@ const fs = require('fs');
 const https = require('https');
 const crypto = require('crypto');
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const DEFAULT_SERVER_URL = 'https://ais-pre-zugmn6eryfxvk7lig4ccmf-625694377939.asia-east1.run.app';
 const CUSTOM_DOMAIN_URL = 'https://kamatchinalamphysiocare.com';
 const FALLBACK_SERVER_URL =
